@@ -1,6 +1,6 @@
 # ============================================
 # FastAPI CI/CD Pipeline (ZIP Deploy Method)
-# Works without Service Connection
+# Works on Self-Hosted Agent (No Paid Parallelism)
 # ============================================
 
 trigger:
@@ -8,27 +8,36 @@ trigger:
     include:
       - main
 
+# Use your local self-hosted agent
 pool:
-  vmImage: 'ubuntu-latest'
+  name: 'Default'
+  demands:
+  - agent.name -equals LAKHANMISHRA
 
 variables:
-- group: webapp-publish   # this links your secure variables
+- group: webapp-publish   # your variable group with secrets
+- name: PY_VERSION
+  value: '3.12'
 
 stages:
+
 # ------------------ TEST STAGE ------------------
 - stage: Test
   displayName: "Run Unit Tests"
   jobs:
   - job: RunTests
+    displayName: "Run Python Unit Tests"
     steps:
     - task: UsePythonVersion@0
       inputs:
-        versionSpec: '3.12'
+        versionSpec: '$(PY_VERSION)'
 
     - script: |
+        echo "Installing dependencies..."
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         pip install pytest
+        echo "Running tests..."
         pytest --maxfail=1 --disable-warnings -q
       displayName: "Install dependencies and run tests"
 
@@ -39,6 +48,7 @@ stages:
   condition: succeeded()
   jobs:
   - job: DeployJob
+    displayName: "Deploy Application"
     steps:
     - task: ArchiveFiles@2
       inputs:
@@ -55,8 +65,9 @@ stages:
 
     - script: |
         echo "Deploying FastAPI app to Azure Web App..."
-        curl -X POST \
-          -u $(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD) \
-          --data-binary @"$(Pipeline.Workspace)/drop/site.zip" \
+        curl -X POST `
+          -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" `
+          --data-binary @"$(Pipeline.Workspace)/drop/site.zip" `
           https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy
+        echo "Deployment completed successfully!"
       displayName: "Deploy using ZIP Deploy"

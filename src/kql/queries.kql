@@ -1,0 +1,16 @@
+// MTTR tracking
+let incidents = customEvents
+| where name == "incident.created"
+| project timestamp, incidentId = tostring(customDimensions.id), service = tostring(customDimensions.service), severity = tostring(customDimensions.severity);
+let remediations = customEvents
+| where name == "remediation.completed"
+| project timestamp, incidentId = tostring(customDimensions.incidentId);
+incidents
+| join kind=leftouter (remediations) on incidentId
+| extend mttr = datetime_diff('minute', timestamp1, timestamp)
+| summarize avg_mttr_min=avg(mttr) by service, severity;
+
+// Pipeline health (from Functions)
+customMetrics
+| where name startswith "pipeline.health."
+| summarize arg_max(timestamp, *) by name

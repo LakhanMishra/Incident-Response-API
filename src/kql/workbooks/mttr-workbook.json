@@ -1,0 +1,13 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": "text",
+      "content": "MTTR & SLA Breach Dashboard"
+    },
+    {
+      "type": "query",
+      "content": "customEvents | where name == 'incident.created' | summarize count() by bin(timestamp, 1h), tostring(customDimensions.service)"
+    }
+  ]
+}

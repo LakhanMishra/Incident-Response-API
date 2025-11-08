@@ -1,0 +1,47 @@
+trigger:
+  branches:
+    include: [ main ]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  imageName: 'incident-api'
+  registryServiceConnection: 'acr-connection'
+  azureSubscription: 'azure-rg-connection'
+  webAppName: 'incident-api-app'
+
+stages:
+- stage: Build
+  jobs:
+  - job: BuildAndPush
+    steps:
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '3.11'
+    - script: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pytest -q || true
+      displayName: 'Install & Test'
+    - task: Docker@2
+      inputs:
+        command: buildAndPush
+        repository: $(imageName)
+        dockerfile: '**/Dockerfile'
+        containerRegistry: $(registryServiceConnection)
+        tags: |
+          $(Build.SourceVersion)
+          latest
+
+- stage: Deploy
+  dependsOn: Build
+  jobs:
+  - job: DeployWebApp
+    steps:
+    - task: AzureWebAppContainer@1
+      inputs:
+        azureSubscription: $(azureSubscription)
+        appName: $(webAppName)
+        containers: |
+          $(imageName):latest

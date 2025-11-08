@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+local.settings.json
+.azure/
+dist/
+build/
+*.egg-info/
+.vscode/
+.DS_Store
+coverage/

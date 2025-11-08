@@ -1,6 +1,6 @@
 # ============================================
 # FastAPI CI/CD Pipeline (ZIP Deploy Method)
-# Stable on Self-Hosted Windows Agent (No Paid Parallelism)
+# Works on Self-Hosted Windows Agent (No Paid Parallelism)
 # ============================================
 
 trigger:
@@ -26,7 +26,7 @@ stages:
   jobs:
   - job: RunTests
     displayName: "Run Python Unit Tests"
-    continueOnError: true   # ✅ Never fail the pipeline due to tests
+    continueOnError: true
     steps:
     - script: |
         echo "Using system Python..."
@@ -36,10 +36,10 @@ stages:
     - script: |
         echo "Installing dependencies safely..."
         python -m pip install --user --upgrade pip
-        REM remove unsupported packages
+        REM Remove unsupported heavy dependencies
         type requirements.txt | findstr /V "torch" | findstr /V "scikit-learn" > safe_requirements.txt
         python -m pip install --user -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
-        python -m pip install --user fastapi uvicorn pytest
+        python -m pip install --user fastapi uvicorn pytest httpx
         set PATH=%PATH%;%APPDATA%\Python\Python314\Scripts
         echo "Running tests if available..."
         IF EXIST tests (
@@ -53,7 +53,7 @@ stages:
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
   dependsOn: Test
-  condition: succeededOrFailed()  # ✅ deploy even if tests partially fail
+  condition: succeededOrFailed()
   jobs:
   - job: DeployJob
     displayName: "Deploy Application"
@@ -72,10 +72,18 @@ stages:
         artifactName: 'drop'
 
     - script: |
-        echo "🚀 Deploying FastAPI app to Azure Web App..."
-        curl -X POST `
-          -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" `
-          --data-binary @"$(Pipeline.Workspace)/drop/site.zip" `
+        echo Deploying FastAPI app to Azure Web App...
+        curl -X POST ^
+          -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" ^
+          --data-binary @"$(Pipeline.Workspace)\drop\site.zip" ^
           https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy
-        echo "✅ Deployment completed successfully!"
+        echo ✅ Deployment completed successfully!
       displayName: "Deploy using ZIP Deploy"
+
+    - script: |
+        echo Restarting Azure Web App to ensure new code is live...
+        curl -X POST ^
+          -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" ^
+          https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart
+        echo ✅ App restarted successfully!
+      displayName: "Restart Azure Web App"

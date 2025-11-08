@@ -1,6 +1,6 @@
 # ============================================
 # FastAPI CI/CD Pipeline (ZIP Deploy Method)
-# Works on Self-Hosted Agent (No Paid Parallelism)
+# Works perfectly on Self-Hosted Windows Agent (No Paid Parallelism)
 # ============================================
 
 trigger:
@@ -8,14 +8,14 @@ trigger:
     include:
       - main
 
-# Use your local self-hosted agent
+# Use your self-hosted agent
 pool:
   name: 'Default'
   demands:
   - agent.name -equals LAKHANMISHRA
 
 variables:
-- group: webapp-publish   # your variable group with secrets
+- group: webapp-publish   # contains AZURE_PUBLISH_USERNAME, AZURE_PUBLISH_PASSWORD, AZURE_WEBAPP_NAME
 - name: PY_VERSION
   value: '3.12'
 
@@ -34,12 +34,17 @@ stages:
       displayName: "Check system Python version"
 
     - script: |
-        echo "Installing dependencies..."
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install pytest
-        echo "Running tests..."
-        python -m pytest --maxfail=1 --disable-warnings -q || echo "Tests failed or not found, continuing..."
+        echo "Installing dependencies for NetworkService user..."
+        python -m pip install --user --upgrade pip
+        python -m pip install --user -r requirements.txt
+        python -m pip install --user pytest
+        set PATH=%PATH%;%APPDATA%\Python\Python314\Scripts
+        echo "Running tests if available..."
+        IF EXIST tests (
+            python -m pytest --maxfail=1 --disable-warnings -q || echo "Tests failed, continuing..."
+        ) ELSE (
+            echo "⚠️ No tests folder found. Skipping tests..."
+        )
       displayName: "Install dependencies and run tests"
 
 # ------------------ DEPLOY STAGE ------------------
@@ -65,7 +70,7 @@ stages:
         artifactName: 'drop'
 
     - script: |
-        echo "Deploying FastAPI app to Azure Web App..."
+        echo "🚀 Deploying FastAPI app to Azure Web App..."
         curl -X POST `
           -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" `
           --data-binary @"$(Pipeline.Workspace)/drop/site.zip" `

@@ -1,6 +1,6 @@
 # ============================================
 # FastAPI CI/CD Pipeline (ZIP Deploy Method)
-# Works on Self-Hosted Windows Agent
+# Works on Azure Hosted Agent (Recommended)
 # ============================================
 
 trigger:
@@ -8,10 +8,9 @@ trigger:
     include:
       - main
 
+# Use Azure’s hosted Windows agent (has full internet/DNS access)
 pool:
-  name: 'Default'
-  demands:
-  - agent.name -equals LAKHANMISHRA
+  vmImage: 'windows-latest'
 
 variables:
 - group: webapp-publish   # contains AZURE_PUBLISH_USERNAME, AZURE_PUBLISH_PASSWORD, AZURE_WEBAPP_NAME
@@ -28,23 +27,21 @@ stages:
     displayName: "Run Python Unit Tests"
     continueOnError: true
     steps:
-    - script: |
-        echo "Using system Python..."
-        python --version
-      displayName: "Check system Python version"
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '$(PY_VERSION)'
 
     - script: |
         echo "Installing dependencies safely..."
-        python -m pip install --user --upgrade pip
-        REM Skip heavy packages
+        python -m pip install --upgrade pip
+        REM Skip heavy or local packages not needed for tests
         type requirements.txt | findstr /V "torch" | findstr /V "scikit-learn" > safe_requirements.txt
-        python -m pip install --user -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
-        python -m pip install --user fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common azure-search-documents
-        set PATH=%PATH%;%APPDATA%\Python\Python314\Scripts
+        python -m pip install -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
+        python -m pip install fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common azure-search-documents python-dotenv
         echo "Running tests if available..."
-        IF EXIST tests (
+        if exist tests (
             python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
-        ) ELSE (
+        ) else (
             echo "⚠️ No tests folder found. Skipping tests..."
         )
       displayName: "Install dependencies and run tests"
@@ -87,4 +84,3 @@ stages:
           https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart
         echo ✅ App restarted successfully!
       displayName: "Restart Azure Web App"
-

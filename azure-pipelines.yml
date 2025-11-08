@@ -1,6 +1,6 @@
 # ============================================
 # FastAPI CI/CD Pipeline (ZIP Deploy Method)
-# Works on Self-Hosted Windows Agent (No Paid Parallelism)
+# Works on Self-Hosted Windows Agent
 # ============================================
 
 trigger:
@@ -36,10 +36,10 @@ stages:
     - script: |
         echo "Installing dependencies safely..."
         python -m pip install --user --upgrade pip
-        REM Skip heavy or incompatible packages
+        REM Skip heavy packages
         type requirements.txt | findstr /V "torch" | findstr /V "scikit-learn" > safe_requirements.txt
         python -m pip install --user -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
-        python -m pip install --user fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common
+        python -m pip install --user fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common azure-search-documents
         set PATH=%PATH%;%APPDATA%\Python\Python314\Scripts
         echo "Running tests if available..."
         IF EXIST tests (
@@ -87,3 +87,4 @@ stages:
           https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart
         echo ✅ App restarted successfully!
       displayName: "Restart Azure Web App"
+

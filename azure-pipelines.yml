@@ -39,7 +39,7 @@ stages:
         pip install -r requirements.txt
         pip install pytest
         echo "Running tests..."
-        pytest --maxfail=1 --disable-warnings -q || echo "Tests failed or not found, continuing..."
+        python -m pytest --maxfail=1 --disable-warnings -q || echo "Tests failed or not found, continuing..."
       displayName: "Install dependencies and run tests"
 
 # ------------------ DEPLOY STAGE ------------------

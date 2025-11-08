@@ -1,6 +1,6 @@
 # ============================================
 # FastAPI CI/CD Pipeline (ZIP Deploy Method)
-# Works on Azure Hosted Agent (Recommended)
+# Works on Self-Hosted Windows Agent
 # ============================================
 
 trigger:
@@ -8,9 +8,10 @@ trigger:
     include:
       - main
 
-# Use Azure’s hosted Windows agent (has full internet/DNS access)
 pool:
-  vmImage: 'windows-latest'
+  name: 'Default'
+  demands:
+  - agent.name -equals LAKHANMISHRA
 
 variables:
 - group: webapp-publish   # contains AZURE_PUBLISH_USERNAME, AZURE_PUBLISH_PASSWORD, AZURE_WEBAPP_NAME
@@ -27,21 +28,23 @@ stages:
     displayName: "Run Python Unit Tests"
     continueOnError: true
     steps:
-    - task: UsePythonVersion@0
-      inputs:
-        versionSpec: '$(PY_VERSION)'
+    - script: |
+        echo "Using system Python..."
+        python --version
+      displayName: "Check system Python version"
 
     - script: |
         echo "Installing dependencies safely..."
-        python -m pip install --upgrade pip
-        REM Skip heavy or local packages not needed for tests
+        python -m pip install --user --upgrade pip
+        REM Skip heavy packages
         type requirements.txt | findstr /V "torch" | findstr /V "scikit-learn" > safe_requirements.txt
-        python -m pip install -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
-        python -m pip install fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common azure-search-documents python-dotenv
+        python -m pip install --user -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
+        python -m pip install --user fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common azure-search-documents python-dotenv
+        set PATH=%PATH%;%APPDATA%\Python\Python314\Scripts
         echo "Running tests if available..."
-        if exist tests (
+        IF EXIST tests (
             python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
-        ) else (
+        ) ELSE (
             echo "⚠️ No tests folder found. Skipping tests..."
         )
       displayName: "Install dependencies and run tests"
@@ -70,17 +73,12 @@ stages:
 
     - script: |
         echo 🚀 Deploying FastAPI app to Azure Web App...
-        curl -X POST ^
-          -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" ^
-          --data-binary @"$(Build.ArtifactStagingDirectory)\site.zip" ^
-          https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy
+        powershell -Command "Invoke-WebRequest -Uri https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy -Method POST -InFile '$(Build.ArtifactStagingDirectory)\site.zip' -Headers @{Authorization=('Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)')))}"
         echo ✅ Deployment completed successfully!
       displayName: "Deploy using ZIP Deploy"
 
     - script: |
-        echo 🔁 Restarting Azure Web App to ensure new code is live...
-        curl -X POST ^
-          -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" ^
-          https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart
+        echo 🔁 Restarting Azure Web App...
+        powershell -Command "Invoke-WebRequest -Uri https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart -Method POST -Headers @{Authorization=('Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)')))}"
         echo ✅ App restarted successfully!
       displayName: "Restart Azure Web App"

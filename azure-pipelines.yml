@@ -1,0 +1,63 @@
+# ============================================
+# FastAPI CI/CD Pipeline (ZIP Deploy Method)
+# Works without Service Connection
+# ============================================
+
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  PY_VERSION: '3.12'
+  AZURE_WEBAPP_NAME: 'incident-api-app'   # your app name (keep same)
+
+stages:
+# ------------------ TEST STAGE ------------------
+- stage: Test
+  displayName: "Run Unit Tests"
+  jobs:
+  - job: RunTests
+    steps:
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '$(PY_VERSION)'
+
+    - script: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest
+        pytest --maxfail=1 --disable-warnings -q
+      displayName: "Install dependencies and run tests"
+
+# ------------------ DEPLOY STAGE ------------------
+- stage: Deploy
+  displayName: "Deploy to Azure Web App"
+  dependsOn: Test
+  condition: succeeded()
+  jobs:
+  - job: DeployJob
+    steps:
+    - task: ArchiveFiles@2
+      inputs:
+        rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/site.zip'
+        replaceExistingArchive: true
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        pathToPublish: '$(Build.ArtifactStagingDirectory)'
+        artifactName: 'drop'
+
+    - script: |
+        echo "Deploying FastAPI app to Azure Web App..."
+        curl -X POST \
+          -u $(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD) \
+          --data-binary @"$(Pipeline.Workspace)/drop/site.zip" \
+          https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy
+      displayName: "Deploy using ZIP Deploy"

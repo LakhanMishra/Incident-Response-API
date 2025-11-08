@@ -37,15 +37,16 @@ stages:
         echo "⚙️ Installing dependencies safely..."
         python -m pip install --upgrade pip
 
-        REM Skip GPU-heavy packages
         type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
 
-        REM Core app + testing + Azure dependencies
         python -m pip install fastapi uvicorn pytest httpx python-dotenv sentence-transformers ^
           azure-core azure-cosmos azure-common azure-servicebus azure-storage-blob ^
           azure-search-documents azure-ai-documentintelligence azure-identity ^
           azure-keyvault-secrets azure-monitor-opentelemetry-exporter azure-functions ^
-          opentelemetry-sdk opentelemetry-exporter-otlp opentelemetry-instrumentation-fastapi ^
+          opentelemetry-sdk opentelemetry-api opentelemetry-exporter-otlp ^
+          opentelemetry-exporter-otlp-proto-grpc opentelemetry-exporter-otlp-proto-http ^
+          opentelemetry-instrumentation opentelemetry-instrumentation-fastapi ^
+          opentelemetry-instrumentation-requests opentelemetry-instrumentation-asgi ^
           requests --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
 
         echo "✅ Dependencies installed successfully."
@@ -92,13 +93,14 @@ stages:
         artifactName: 'drop'
       displayName: "📤 Publish build artifact"
 
-    # ✅ Use PowerShell properly instead of CMD
     - powershell: |
         Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
         try {
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
             $headers = @{ Authorization = "Basic $encoded" }
-            Invoke-RestMethod -Uri "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy" -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip"
+            $uri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy"
+            Write-Host "Using deployment URI: $uri"
+            Invoke-RestMethod -Uri $uri -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip"
             Write-Host "✅ Deployment completed successfully!"
         }
         catch {

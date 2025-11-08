@@ -12,8 +12,7 @@ pool:
   vmImage: 'ubuntu-latest'
 
 variables:
-  PY_VERSION: '3.12'
-  AZURE_WEBAPP_NAME: 'incident-api-app'   # your app name (keep same)
+- group: webapp-publish   # this links your secure variables
 
 stages:
 # ------------------ TEST STAGE ------------------
@@ -24,7 +23,7 @@ stages:
     steps:
     - task: UsePythonVersion@0
       inputs:
-        versionSpec: '$(PY_VERSION)'
+        versionSpec: '3.12'
 
     - script: |
         python -m pip install --upgrade pip

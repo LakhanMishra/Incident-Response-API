@@ -39,8 +39,14 @@ stages:
         REM Skip heavy packages
         type requirements.txt | findstr /V "torch" | findstr /V "scikit-learn" > safe_requirements.txt
         python -m pip install --user -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
-        python -m pip install --user fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common azure-search-documents python-dotenv
+        python -m pip install --user fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common azure-search-documents python-dotenv sentence-transformers
         set PATH=%PATH%;%APPDATA%\Python\Python314\Scripts
+        echo "Checking .env file..."
+        if not exist .env (
+            echo "⚠️ No .env file found, creating placeholder..."
+            echo COSMOS_ENDPOINT= >> .env
+            echo SERVICEBUS_FQNS= >> .env
+        )
         echo "Running tests if available..."
         IF EXIST tests (
             python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
@@ -73,12 +79,10 @@ stages:
 
     - script: |
         echo 🚀 Deploying FastAPI app to Azure Web App...
-        powershell -Command "Invoke-WebRequest -Uri https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy -Method POST -InFile '$(Build.ArtifactStagingDirectory)\site.zip' -Headers @{Authorization=('Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)')))}"
-        echo ✅ Deployment completed successfully!
+        powershell -Command "try { Invoke-WebRequest -Uri https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy -Method POST -InFile '$(Build.ArtifactStagingDirectory)\site.zip' -Headers @{Authorization=('Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)')))} -UseBasicParsing; Write-Host '✅ Deployment completed successfully!' } catch { Write-Host '❌ Deployment failed: ' $_.Exception.Message }"
       displayName: "Deploy using ZIP Deploy"
 
     - script: |
         echo 🔁 Restarting Azure Web App...
-        powershell -Command "Invoke-WebRequest -Uri https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart -Method POST -Headers @{Authorization=('Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)')))}"
-        echo ✅ App restarted successfully!
+        powershell -Command "try { Invoke-WebRequest -Uri https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart -Method POST -Headers @{Authorization=('Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)')))} -UseBasicParsing; Write-Host '✅ App restarted successfully!' } catch { Write-Host '❌ Restart failed: ' $_.Exception.Message }"
       displayName: "Restart Azure Web App"

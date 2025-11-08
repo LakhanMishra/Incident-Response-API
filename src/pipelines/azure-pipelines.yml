@@ -1,47 +1,70 @@
+# ===========================================================
+# Azure DevOps CI/CD for FastAPI (Python) + Azure Web App
+# ===========================================================
+
 trigger:
   branches:
-    include: [ main ]
+    include:
+      - main
 
 pool:
-  vmImage: ubuntu-latest
+  vmImage: 'ubuntu-latest'
 
 variables:
-  imageName: 'incident-api'
-  registryServiceConnection: 'acr-connection'
-  azureSubscription: 'azure-rg-connection'
-  webAppName: 'incident-api-app'
+  AZ_RG: 'incident-rg'
+  AZ_WEBAPP: 'incident-api-app'
+  PY_VERSION: '3.12'
 
 stages:
-- stage: Build
+# ------------------ STAGE 1: TEST ------------------
+- stage: Test
+  displayName: "Run Tests"
   jobs:
-  - job: BuildAndPush
+  - job: pytest
+    displayName: "Run Pytest Unit Tests"
     steps:
     - task: UsePythonVersion@0
       inputs:
-        versionSpec: '3.11'
+        versionSpec: '$(PY_VERSION)'
+        addToPath: true
+
     - script: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
-        pytest -q || true
-      displayName: 'Install & Test'
-    - task: Docker@2
-      inputs:
-        command: buildAndPush
-        repository: $(imageName)
-        dockerfile: '**/Dockerfile'
-        containerRegistry: $(registryServiceConnection)
-        tags: |
-          $(Build.SourceVersion)
-          latest
+        pip install pytest
+      displayName: "Install dependencies"
 
+    - script: |
+        pytest --maxfail=1 --disable-warnings -q
+      displayName: "Run tests"
+
+    - task: ArchiveFiles@2
+      inputs:
+        rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/site.zip'
+        replaceExistingArchive: true
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        pathToPublish: '$(Build.ArtifactStagingDirectory)'
+        artifactName: 'drop'
+
+# ------------------ STAGE 2: DEPLOY ------------------
 - stage: Deploy
-  dependsOn: Build
+  displayName: "Deploy to Azure Web App"
+  dependsOn: Test
+  condition: succeeded()
   jobs:
   - job: DeployWebApp
+    displayName: "Deploy FastAPI to Azure Web App"
     steps:
-    - task: AzureWebAppContainer@1
+    - download: current
+      artifact: drop
+
+    - task: AzureWebApp@1
       inputs:
-        azureSubscription: $(azureSubscription)
-        appName: $(webAppName)
-        containers: |
-          $(imageName):latest
+        azureSubscription: 'sc-azure'  # <- Change this to your DevOps Service Connection name
+        appName: '$(AZ_WEBAPP)'
+        package: '$(Pipeline.Workspace)/drop/site.zip'

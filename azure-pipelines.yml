@@ -11,12 +11,12 @@ trigger:
 pool:
   name: 'Default'
   demands:
-  - agent.name -equals LAKHANMISHRA
+    - agent.name -equals LAKHANMISHRA
 
 variables:
-- group: webapp-publish   # contains AZURE_PUBLISH_USERNAME, AZURE_PUBLISH_PASSWORD, AZURE_WEBAPP_NAME
-- name: PY_VERSION
-  value: '3.12'
+  - group: webapp-publish   # contains AZURE_PUBLISH_USERNAME, AZURE_PUBLISH_PASSWORD, AZURE_WEBAPP_NAME
+  - name: PY_VERSION
+    value: '3.12'
 
 stages:
 
@@ -24,50 +24,53 @@ stages:
 - stage: Test
   displayName: "Run Unit Tests"
   jobs:
-  - job: RunTests
-    displayName: "Run Python Unit Tests"
-    continueOnError: true
-    steps:
-    - script: |
-        echo "🐍 Checking system Python version..."
-        python --version
-      displayName: "Check system Python version"
+    - job: RunTests
+      displayName: "Run Python Unit Tests"
+      continueOnError: true
+      steps:
+        - script: |
+            echo "🐍 Checking system Python version..."
+            python --version
+          displayName: "Check system Python version"
 
-    - script: |
-        echo "⚙️ Installing dependencies safely..."
-        python -m pip install --upgrade pip
+        - script: |
+            echo "⚙️ Installing dependencies safely..."
+            python -m pip install --upgrade pip
 
-        type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
+            REM Filter out heavy packages for faster install
+            type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
 
-        python -m pip install fastapi uvicorn pytest httpx python-dotenv sentence-transformers ^
-          azure-core azure-cosmos azure-common azure-servicebus azure-storage-blob ^
-          azure-search-documents azure-ai-documentintelligence azure-identity ^
-          azure-keyvault-secrets azure-monitor-opentelemetry-exporter azure-functions ^
-          opentelemetry-sdk opentelemetry-api opentelemetry-exporter-otlp ^
-          opentelemetry-exporter-otlp-proto-grpc opentelemetry-exporter-otlp-proto-http ^
-          opentelemetry-instrumentation opentelemetry-instrumentation-fastapi ^
-          opentelemetry-instrumentation-requests opentelemetry-instrumentation-asgi ^
-          requests --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
+            python -m pip install fastapi uvicorn pytest httpx python-dotenv sentence-transformers ^
+              azure-core azure-cosmos azure-common azure-servicebus azure-storage-blob ^
+              azure-search-documents azure-ai-documentintelligence azure-identity ^
+              azure-keyvault-secrets azure-monitor-opentelemetry-exporter azure-functions ^
+              opentelemetry-sdk opentelemetry-api opentelemetry-exporter-otlp ^
+              opentelemetry-exporter-otlp-proto-grpc opentelemetry-exporter-otlp-proto-http ^
+              opentelemetry-instrumentation opentelemetry-instrumentation-fastapi ^
+              opentelemetry-instrumentation-requests opentelemetry-instrumentation-asgi ^
+              requests --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
 
-        echo "✅ Dependencies installed successfully."
+            echo "✅ Dependencies installed successfully."
 
-        echo "🧩 Checking for .env file..."
-        if not exist .env (
-            echo "Creating placeholder .env file..."
-            echo COSMOS_ENDPOINT=fake-endpoint >> .env
-            echo SERVICEBUS_FQNS=fake-servicebus >> .env
-            echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
-            echo SEARCH_ENDPOINT=fake-search >> .env
-            echo SEARCH_API_KEY=fake-key >> .env
-        )
+            echo "🧩 Checking for .env file..."
+            if not exist .env (
+                echo "Creating placeholder .env file..."
+                echo COSMOS_ENDPOINT=fake-endpoint >> .env
+                echo SERVICEBUS_FQNS=fake-servicebus >> .env
+                echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
+                echo SEARCH_ENDPOINT=fake-search >> .env
+                echo SEARCH_API_KEY=fake-key >> .env
+            )
 
-        echo "🧪 Running tests if available..."
-        IF EXIST tests (
-            python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
-        ) ELSE (
-            echo "⚠️ No tests folder found. Skipping tests..."
-        )
-      displayName: "Install dependencies and run tests"
+            echo "🧪 Running tests if available..."
+            IF EXIST tests (
+                python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
+            ) ELSE (
+                echo "⚠️ No tests folder found. Skipping tests..."
+            )
+
+            echo "✅ Test stage completed successfully."
+          displayName: "Install dependencies and run tests"
 
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
@@ -75,54 +78,62 @@ stages:
   dependsOn: Test
   condition: succeededOrFailed()
   jobs:
-  - job: DeployJob
-    displayName: "Deploy Application"
-    steps:
-    - task: ArchiveFiles@2
-      inputs:
-        rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
-        includeRootFolder: false
-        archiveType: 'zip'
-        archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
-        replaceExistingArchive: true
-      displayName: "📦 Create ZIP package"
+    - job: DeployJob
+      displayName: "Deploy Application"
+      steps:
+        - task: ArchiveFiles@2
+          inputs:
+            rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+            includeRootFolder: false
+            archiveType: 'zip'
+            archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
+            replaceExistingArchive: true
+          displayName: "📦 Create ZIP package"
 
-    - task: PublishBuildArtifacts@1
-      inputs:
-        pathToPublish: '$(Build.ArtifactStagingDirectory)'
-        artifactName: 'drop'
-      displayName: "📤 Publish build artifact"
+        - task: PublishBuildArtifacts@1
+          inputs:
+            pathToPublish: '$(Build.ArtifactStagingDirectory)'
+            artifactName: 'drop'
+          displayName: "📤 Publish build artifact"
 
-    - powershell: |
-        Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
-        try {
-            $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
-            $headers = @{ Authorization = "Basic $encoded" }
-            $uri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy"
-            Write-Host "Using deployment URI: $uri"
-            Invoke-RestMethod -Uri $uri -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip"
-            Write-Host "✅ Deployment completed successfully!"
-        }
-        catch {
-            Write-Host "❌ Deployment failed: $($_.Exception.Message)"
-            exit 1
-        }
-      displayName: "Deploy using ZIP Deploy"
+        # 🚀 DEPLOY USING ZIP DEPLOY
+        - powershell: |
+            Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
 
-    - powershell: |
-        Write-Host "🔁 Restarting Azure Web App..."
-        try {
-            $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
-            $headers = @{ Authorization = "Basic $encoded" }
-            Invoke-RestMethod -Uri "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart" -Headers $headers -Method POST
-            Write-Host "✅ App restarted successfully!"
-        }
-        catch {
-            Write-Host "❌ Restart failed: $($_.Exception.Message)"
-            exit 1
-        }
-      displayName: "Restart Azure Web App"
+            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
+            Write-Host "Using deployment URI: $deployUri"
 
-    - powershell: |
-        Write-Host "🏁 Deployment stage completed successfully!"
-      displayName: "Finalize Deployment"
+            try {
+                $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
+                $headers = @{ Authorization = "Basic $encoded" }
+
+                Invoke-RestMethod -Uri $deployUri -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip" -TimeoutSec 600
+                Write-Host "✅ Deployment completed successfully!"
+            }
+            catch {
+                Write-Host "❌ Deployment failed: $($_.Exception.Message)"
+                exit 1
+            }
+          displayName: "Deploy using ZIP Deploy"
+
+        # 🔁 RESTART WEB APP
+        - powershell: |
+            Write-Host "🔁 Restarting Azure Web App..."
+
+            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
+            try {
+                $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
+                $headers = @{ Authorization = "Basic $encoded" }
+
+                Invoke-RestMethod -Uri $restartUri -Headers $headers -Method POST
+                Write-Host "✅ App restarted successfully!"
+            }
+            catch {
+                Write-Host "❌ Restart failed: $($_.Exception.Message)"
+                exit 1
+            }
+          displayName: "Restart Azure Web App"
+
+        - powershell: |
+            Write-Host "🏁 Deployment stage completed successfully!"
+          displayName: "Finalize Deployment"

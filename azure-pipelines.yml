@@ -36,10 +36,10 @@ stages:
     - script: |
         echo "Installing dependencies safely..."
         python -m pip install --user --upgrade pip
-        REM Remove unsupported heavy dependencies
+        REM Skip heavy or incompatible packages
         type requirements.txt | findstr /V "torch" | findstr /V "scikit-learn" > safe_requirements.txt
         python -m pip install --user -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
-        python -m pip install --user fastapi uvicorn pytest httpx
+        python -m pip install --user fastapi uvicorn pytest httpx azure-core azure-cosmos azure-common
         set PATH=%PATH%;%APPDATA%\Python\Python314\Scripts
         echo "Running tests if available..."
         IF EXIST tests (
@@ -63,7 +63,7 @@ stages:
         rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
         includeRootFolder: false
         archiveType: 'zip'
-        archiveFile: '$(Build.ArtifactStagingDirectory)/site.zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
         replaceExistingArchive: true
 
     - task: PublishBuildArtifacts@1
@@ -72,16 +72,16 @@ stages:
         artifactName: 'drop'
 
     - script: |
-        echo Deploying FastAPI app to Azure Web App...
+        echo 🚀 Deploying FastAPI app to Azure Web App...
         curl -X POST ^
           -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" ^
-          --data-binary @"$(Pipeline.Workspace)\drop\site.zip" ^
+          --data-binary @"$(Build.ArtifactStagingDirectory)\site.zip" ^
           https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy
         echo ✅ Deployment completed successfully!
       displayName: "Deploy using ZIP Deploy"
 
     - script: |
-        echo Restarting Azure Web App to ensure new code is live...
+        echo 🔁 Restarting Azure Web App to ensure new code is live...
         curl -X POST ^
           -u "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)" ^
           https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart

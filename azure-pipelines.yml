@@ -1,6 +1,7 @@
 # ============================================
 # FastAPI CI/CD Pipeline (ZIP Deploy Method)
 # Works on Self-Hosted Windows Agent (LAKHANMISHRA)
+# Fully covers all Azure + ML dependencies
 # ============================================
 
 trigger:
@@ -37,13 +38,34 @@ stages:
         echo "⚙️ Installing dependencies safely..."
         python -m pip install --user --upgrade pip
 
-        REM Skip heavy or GPU packages for faster install
+        REM ✅ Skip GPU-heavy libs like torch if already installed
         type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
 
+        REM ✅ Core app + testing dependencies
         python -m pip install --user -r safe_requirements.txt || echo "⚠️ Some dependencies failed but continuing..."
-        python -m pip install --user fastapi uvicorn pytest httpx python-dotenv sentence-transformers azure-core azure-cosmos azure-common azure-search-documents
+        python -m pip install --user fastapi uvicorn pytest httpx python-dotenv sentence-transformers
 
-        REM ✅ Add NetworkService script path to PATH
+        REM ✅ Azure ecosystem libraries (covering all project files)
+        python -m pip install --user ^
+            azure-core ^
+            azure-cosmos ^
+            azure-common ^
+            azure-servicebus ^
+            azure-storage-blob ^
+            azure-search-documents ^
+            azure-ai-textanalytics ^
+            azure-ai-formsrecognizer ^
+            azure-identity ^
+            azure-keyvault-secrets ^
+            azure-monitor-opentelemetry-exporter ^
+            azure-eventhub ^
+            azure-functions ^
+            opentelemetry-sdk ^
+            opentelemetry-exporter-otlp ^
+            opentelemetry-instrumentation-fastapi ^
+            requests
+
+        REM ✅ Fix PATH issue for NetworkService
         set "PY_USER_PATH=%APPDATA%\Python\Python314\Scripts"
         echo "Adding %PY_USER_PATH% to PATH..."
         setx PATH "%PATH%;%PY_USER_PATH%"
@@ -54,6 +76,9 @@ stages:
             echo "Creating placeholder .env file..."
             echo COSMOS_ENDPOINT=fake-endpoint >> .env
             echo SERVICEBUS_FQNS=fake-servicebus >> .env
+            echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
+            echo SEARCH_ENDPOINT=fake-search >> .env
+            echo SEARCH_API_KEY=fake-key >> .env
         )
 
         echo "🧪 Running tests if available..."
@@ -95,7 +120,6 @@ stages:
         powershell -NoProfile -Command ^
           "$ErrorActionPreference='Stop'; ^
           try {
-              $bytes = [System.IO.File]::ReadAllBytes('$(Build.ArtifactStagingDirectory)\site.zip');
               $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)'));
               $headers = @{ Authorization = 'Basic ' + $encoded };
               Invoke-RestMethod -Uri https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy -Headers $headers -Method POST -InFile '$(Build.ArtifactStagingDirectory)\site.zip';

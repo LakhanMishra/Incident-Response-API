@@ -1,11 +1,18 @@
 param baseName string
+
 resource ns 'Microsoft.ServiceBus/namespaces@2022-10-01-preview' = {
-  name: '${baseName}-sb'
-  location: resourceGroup().location
-  sku: { name: 'Standard' }
+  name: 'incident-buss'
+  location: 'East Asia'
+  sku: {
+    name: 'Standard'
+  }
 }
+
 resource q 'Microsoft.ServiceBus/namespaces/queues@2022-10-01-preview' = {
   name: '${ns.name}/incidents'
-  properties: { enablePartitioning: true }
+  properties: {
+    enablePartitioning: true
+  }
 }
-output fqns string = '${ns.name}.servicebus.windows.net'
+
+output fqns string = 'incident-buss.servicebus.windows.net'

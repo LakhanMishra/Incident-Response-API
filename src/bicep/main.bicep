@@ -1,15 +1,13 @@
 targetScope = 'resourceGroup'
 
 @description('Location')
-param location string = resourceGroup().location
+param location string = 'East Asia'
 
 @description('Base name prefix')
-param baseName string
+param baseName string = 'incident'
 
 @description('SKU for AI Search')
 param searchSku string = 'basic'
-
-var rgName = resourceGroup().name
 
 // Log Analytics + App Insights
 module la 'modules/log-analytics.bicep' = {
@@ -51,5 +49,3 @@ module search 'modules/search.bicep' = {
     sku: searchSku
   }
 }
-
-// WebApp + FunctionApp placeholders (hook up to ACR in real pipeline)

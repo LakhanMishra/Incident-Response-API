@@ -1,11 +1,15 @@
 param baseName string
+
 resource acc 'Microsoft.DocumentDB/databaseAccounts@2023-04-15' = {
-  name: '${baseName}-cosmos'
-  location: resourceGroup().location
+  name: 'inci-cosmos'
+  location: 'East Asia'
   kind: 'GlobalDocumentDB'
   properties: {
     databaseAccountOfferType: 'Standard'
-    locations: [ { locationName: resourceGroup().location } ]
+    locations: [
+      { locationName: 'East Asia' }
+    ]
   }
 }
+
 output endpoint string = acc.properties.documentEndpoint

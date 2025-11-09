@@ -71,7 +71,6 @@ stages:
             echo "✅ Test stage completed successfully."
           displayName: "Install dependencies and run tests"
 
-
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
@@ -82,18 +81,18 @@ stages:
       displayName: "Deploy Application"
       steps:
 
-        # 🧾 VALIDATE CREDENTIALS (with proper escaping)
+        # 🧾 VALIDATE CREDENTIALS
         - powershell: |
             Write-Host "🔍 Validating Azure publish credentials..."
             $user = "$(AZURE_PUBLISH_USERNAME)"
-            if ($user.StartsWith('$')) { $user = "`$" + $user.Substring(1) }
+            $user = $user -replace '\\\$','`$'  # ensure correct escaping
             $pair = "$user:$(AZURE_PUBLISH_PASSWORD)"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
             try {
                 $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/settings"
-                $result = Invoke-RestMethod -Uri $checkUri -Headers $headers -Method GET
+                $result = Invoke-RestMethod -Uri $checkUri -Headers $headers -Method GET -TimeoutSec 30
                 if ($result.WEBSITE_SITE_NAME) {
                     Write-Host "✅ Credentials validated for $($result.WEBSITE_SITE_NAME)"
                 } else {
@@ -105,8 +104,7 @@ stages:
             }
           displayName: "Validate Azure Publish Credentials"
 
-
-        # 📦 ARCHIVE CODE
+        # 📦 CREATE ZIP
         - task: ArchiveFiles@2
           inputs:
             rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
@@ -116,52 +114,54 @@ stages:
             replaceExistingArchive: true
           displayName: "📦 Create ZIP package"
 
-        # 📤 PUBLISH ZIP
+        # 📤 PUBLISH ZIP ARTIFACT
         - task: PublishBuildArtifacts@1
           inputs:
             pathToPublish: '$(Build.ArtifactStagingDirectory)'
             artifactName: 'drop'
           displayName: "📤 Publish build artifact"
 
-        # 🚀 DEPLOY USING ZIP DEPLOY (escaped credentials)
+        # 🚀 DEPLOY WITH AUTO-RETRY
         - powershell: |
             Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
             $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
-            Write-Host "Using deployment URI: $deployUri"
-
-            $user = "$(AZURE_PUBLISH_USERNAME)"
-            if ($user.StartsWith('$')) { $user = "`$" + $user.Substring(1) }
+            $user = "$(AZURE_PUBLISH_USERNAME)" -replace '\\\$','`$'
             $pair = "$user:$(AZURE_PUBLISH_PASSWORD)"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
-            try {
-                Invoke-RestMethod -Uri $deployUri -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip" -TimeoutSec 900
-                Write-Host "✅ Deployment completed successfully!"
+            $maxRetries = 3
+            for ($i = 1; $i -le $maxRetries; $i++) {
+                try {
+                    Write-Host "Attempt $i of $maxRetries..."
+                    Invoke-RestMethod -Uri $deployUri -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip" -TimeoutSec 600
+                    Write-Host "✅ Deployment completed successfully!"
+                    break
+                } catch {
+                    if ($i -eq $maxRetries) {
+                        Write-Host "❌ Deployment failed after $maxRetries attempts: $($_.Exception.Message)"
+                        exit 1
+                    } else {
+                        Write-Host "⚠️ Attempt $i failed: $($_.Exception.Message). Retrying in 10 seconds..."
+                        Start-Sleep -Seconds 10
+                    }
+                }
             }
-            catch {
-                Write-Host "❌ Deployment failed: $($_.Exception.Message)"
-                exit 1
-            }
-          displayName: "Deploy using ZIP Deploy"
+          displayName: "Deploy using ZIP Deploy (with Retry)"
 
-
-        # 🔁 RESTART WEB APP
+        # 🔁 RESTART APP
         - powershell: |
             Write-Host "🔁 Restarting Azure Web App..."
             $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
-
-            $user = "$(AZURE_PUBLISH_USERNAME)"
-            if ($user.StartsWith('$')) { $user = "`$" + $user.Substring(1) }
+            $user = "$(AZURE_PUBLISH_USERNAME)" -replace '\\\$','`$'
             $pair = "$user:$(AZURE_PUBLISH_PASSWORD)"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
             try {
                 Invoke-RestMethod -Uri $restartUri -Headers $headers -Method POST
-                Write-Host "✅ App restarted successfully!"
-            }
-            catch {
+                Write-Host "✅ Web App restarted successfully!"
+            } catch {
                 Write-Host "❌ Restart failed: $($_.Exception.Message)"
                 exit 1
             }

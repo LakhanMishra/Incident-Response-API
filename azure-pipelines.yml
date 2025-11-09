@@ -71,7 +71,6 @@ stages:
             echo "✅ Test stage completed successfully."
           displayName: "Install dependencies and run tests"
 
-
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
@@ -85,17 +84,13 @@ stages:
         # 🧾 VALIDATE PUBLISH CREDENTIALS
         - powershell: |
             Write-Host "🔍 Validating Azure publish credentials..."
-            $user = '$($env:AZURE_PUBLISH_USERNAME)'  # literal string; keep $
-            $pass = '$($env:AZURE_PUBLISH_PASSWORD)'
-            if (-not $user -or -not $pass) {
-                throw "Missing Azure publish credentials."
-            }
-
-            $pair = "$user:$pass"
+            $user = '$(AZURE_PUBLISH_USERNAME)'
+            $pass = '$(AZURE_PUBLISH_PASSWORD)'
+            $pair = "${user}:${pass}"   # ✅ Safe for $incident-api-app
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
-            $checkUri = "https://$env:AZURE_WEBAPP_NAME.scm.eastasia-01.azurewebsites.net/api/settings"
+            $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/settings"
             try {
                 $result = Invoke-RestMethod -Uri $checkUri -Headers $headers -Method GET -TimeoutSec 30
                 if ($result.WEBSITE_SITE_NAME) {
@@ -109,7 +104,6 @@ stages:
             }
           displayName: "Validate Azure Publish Credentials"
 
-
         # 📦 CREATE ZIP PACKAGE
         - task: ArchiveFiles@2
           inputs:
@@ -120,7 +114,6 @@ stages:
             replaceExistingArchive: true
           displayName: "📦 Create ZIP package"
 
-
         # 📤 PUBLISH ARTIFACTS
         - task: PublishBuildArtifacts@1
           inputs:
@@ -128,14 +121,13 @@ stages:
             artifactName: 'drop'
           displayName: "📤 Publish build artifact"
 
-
         # 🚀 DEPLOY USING ZIP DEPLOY (AUTO-RETRY)
         - powershell: |
             Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
-            $deployUri = "https://$env:AZURE_WEBAPP_NAME.scm.eastasia-01.azurewebsites.net/api/zipdeploy"
-            $user = '$($env:AZURE_PUBLISH_USERNAME)'
-            $pass = '$($env:AZURE_PUBLISH_PASSWORD)'
-            $pair = "$user:$pass"
+            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
+            $user = '$(AZURE_PUBLISH_USERNAME)'
+            $pass = '$(AZURE_PUBLISH_PASSWORD)'
+            $pair = "${user}:${pass}"   # ✅ Safe expansion
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
@@ -158,14 +150,13 @@ stages:
             }
           displayName: "Deploy using ZIP Deploy (with Retry)"
 
-
         # 🔁 RESTART WEB APP
         - powershell: |
             Write-Host "🔁 Restarting Azure Web App..."
-            $restartUri = "https://$env:AZURE_WEBAPP_NAME.scm.eastasia-01.azurewebsites.net/api/restart"
-            $user = '$($env:AZURE_PUBLISH_USERNAME)'
-            $pass = '$($env:AZURE_PUBLISH_PASSWORD)'
-            $pair = "$user:$pass"
+            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
+            $user = '$(AZURE_PUBLISH_USERNAME)'
+            $pass = '$(AZURE_PUBLISH_PASSWORD)'
+            $pair = "${user}:${pass}"   # ✅ Safe expansion
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
@@ -177,7 +168,6 @@ stages:
                 exit 1
             }
           displayName: "Restart Azure Web App"
-
 
         # ✅ FINAL STEP
         - powershell: |

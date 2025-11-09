@@ -1,6 +1,7 @@
 # ============================================
 # FastAPI CI/CD Pipeline (Secure Azure Deploy)
-# Uses Azure WebApp task instead of Kudu
+# Works on Self-Hosted Windows Agent (LAKHANMISHRA)
+# Uses AzureWebApp task (no Kudu dependency)
 # ============================================
 
 trigger:
@@ -14,7 +15,7 @@ pool:
     - agent.name -equals LAKHANMISHRA
 
 variables:
-  - group: webapp-publish   # keep your group if used for other vars
+  - group: webapp-publish   # keep your group if used for secrets
   - name: PY_VERSION
     value: '3.12'
 
@@ -81,10 +82,11 @@ stages:
     - job: DeployJob
       displayName: "Deploy Application"
       steps:
+        # ✅ Package only the FastAPI app (src folder)
         - task: ArchiveFiles@2
           inputs:
-            rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
-            includeRootFolder: false
+            rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src'
+            includeRootFolder: true
             archiveType: 'zip'
             archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
             replaceExistingArchive: true
@@ -96,16 +98,24 @@ stages:
             artifactName: 'drop'
           displayName: "📤 Publish build artifact"
 
-        # 🚀 DEPLOY USING AZUREWEBAPP TASK (NO KUDU)
+        # 🚀 Deploy via Azure WebApp Task (secure ARM API)
         - task: AzureWebApp@1
           inputs:
-            azureSubscription: 'My-Azure-Connection'    # 👈 use your new service connection name
-            appName: 'incident-api-app'                 # 👈 your Azure App Service name
+            azureSubscription: 'My-Azure-Connection'   # 🔑 Your service connection name
+            appType: 'webApp'                          # ✅ Ensures correct runtime deployment
+            appName: 'incident-api-app'                # 🌐 Your Azure App Service name
             package: '$(Build.ArtifactStagingDirectory)\site.zip'
             deploymentMethod: 'zipDeploy'
           displayName: "🚀 Deploy to Azure App Service (Secure Method)"
 
-        # ✅ FINAL MESSAGE
+        # 🔁 Restart App (ensures fresh load)
+        - powershell: |
+            Write-Host "🔁 Restarting Azure Web App..."
+            az webapp restart --name incident-api-app --resource-group incident-rg
+            Write-Host "✅ App restarted successfully."
+          displayName: "Restart Azure Web App"
+
+        # ✅ Final confirmation
         - powershell: |
             Write-Host "🏁 Deployment stage completed successfully!"
           displayName: "Finalize Deployment"

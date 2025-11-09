@@ -108,12 +108,17 @@ stages:
             deploymentMethod: 'zipDeploy'
           displayName: "🚀 Deploy to Azure App Service (Secure Method)"
 
-        # 🔁 Restart App (ensures fresh load)
-        - powershell: |
-            Write-Host "🔁 Restarting Azure Web App..."
-            az webapp restart --name incident-api-app --resource-group incident-rg
-            Write-Host "✅ App restarted successfully."
-          displayName: "Restart Azure Web App"
+        # 🔁 Restart App securely using Azure CLI task
+        - task: AzureCLI@2
+          inputs:
+            azureSubscription: 'My-Azure-Connection'   # ✅ Use your federated service connection
+            scriptType: 'pscore'
+            scriptLocation: 'inlineScript'
+            inlineScript: |
+              Write-Host "🔁 Restarting Azure Web App..."
+              az webapp restart --name incident-api-app --resource-group incident-rg
+              Write-Host "✅ App restarted successfully!"
+          displayName: "Restart Azure Web App (Authenticated)"
 
         # ✅ Final confirmation
         - powershell: |

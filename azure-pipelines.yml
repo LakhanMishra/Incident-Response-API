@@ -112,7 +112,7 @@ stages:
         - task: AzureCLI@2
           inputs:
             azureSubscription: 'My-Azure-Connection'   # ✅ Use your federated service connection
-            scriptType: 'batch'                        # 🪟 Use CMD instead of PowerShell Core
+            scriptType: 'batch'                        # 🪟 Use CMD for self-hosted Windows agent
             scriptLocation: 'inlineScript'
             inlineScript: |
               echo 🔁 Restarting Azure Web App...

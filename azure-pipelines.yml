@@ -82,13 +82,23 @@ stages:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
+
+      # *** NEW TASK ADDED HERE ***
+      # ✅ Copy the requirements.txt file into the api folder so it gets deployed
+      - task: CopyFiles@2
+        inputs:
+          SourceFolder: '$(System.DefaultWorkingDirectory)'
+          Contents: 'requirements.txt'
+          TargetFolder: '$(System.DefaultWorkingDirectory)/src/api'
+        displayName: '📋 Copy requirements.txt to api folder'
+
       # ✅ Package only the FastAPI app (api folder inside src)
       - task: ArchiveFiles@2
         inputs:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
-          includeRootFolder: false # <-- *** THIS IS THE FIX ***
+          includeRootFolder: false
           archiveType: 'zip'
-          archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
+          archiveFile: '$(Build.ArtifactSt$", "site.zip'
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package"
 

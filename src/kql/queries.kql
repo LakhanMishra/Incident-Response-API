@@ -1,16 +1,48 @@
-// MTTR tracking
+// =======================
+// 🚨 INCIDENT & REMEDIATION METRICS
+// =======================
+
+// Mean Time To Resolve (MTTR)
 let incidents = customEvents
 | where name == "incident.created"
-| project timestamp, incidentId = tostring(customDimensions.id), service = tostring(customDimensions.service), severity = tostring(customDimensions.severity);
+| project createdTime = timestamp,
+          incidentId = tostring(customDimensions.id),
+          service = tostring(customDimensions.service),
+          severity = tostring(customDimensions.severity);
+
 let remediations = customEvents
 | where name == "remediation.completed"
-| project timestamp, incidentId = tostring(customDimensions.incidentId);
-incidents
-| join kind=leftouter (remediations) on incidentId
-| extend mttr = datetime_diff('minute', timestamp1, timestamp)
-| summarize avg_mttr_min=avg(mttr) by service, severity;
+| project resolvedTime = timestamp,
+          incidentId = tostring(customDimensions.incidentId);
 
-// Pipeline health (from Functions)
+incidents
+| join kind=inner (remediations) on incidentId
+| extend mttr_min = datetime_diff('minute', resolvedTime, createdTime)
+| summarize avg_mttr_min = avg(mttr_min), max_mttr_min = max(mttr_min), min_mttr_min = min(mttr_min) by service, severity
+| order by avg_mttr_min desc;
+
+
+// =======================
+// ⏱ SLA BREACH ANALYSIS
+// =======================
+let SLA_Threshold_Min = 60;
+incidents
+| join kind=inner (remediations) on incidentId
+| extend mttr_min = datetime_diff('minute', resolvedTime, createdTime)
+| extend SLA_Breached = iff(mttr_min > SLA_Threshold_Min, "Yes", "No")
+| summarize breaches = countif(SLA_Breached == "Yes"), total = count() by service
+| extend breach_percent = round((todouble(breaches) / todouble(total)) * 100, 2)
+| order by breach_percent desc;
+
+
+// =======================
+// ⚙️ FUNCTION APP / LOGIC APP PIPELINE HEALTH
+// =======================
 customMetrics
 | where name startswith "pipeline.health."
-| summarize arg_max(timestamp, *) by name
+| extend component = tostring(customDimensions.component),
+         status = tostring(customDimensions.status),
+         healthValue = toint(value)
+| summarize arg_max(timestamp, *) by component
+| project component, status, healthValue, timestamp
+| order by timestamp desc;

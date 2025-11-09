@@ -3,11 +3,23 @@
   "items": [
     {
       "type": "text",
-      "content": "MTTR & SLA Breach Dashboard"
+      "content": "# 🧠 MTTR & SLA Breach Dashboard\n\nThis dashboard visualizes incident lifecycle metrics, mean time to resolve (MTTR), SLA compliance, and pipeline health metrics from the Automated Incident Response System."
     },
     {
       "type": "query",
-      "content": "customEvents | where name == 'incident.created' | summarize count() by bin(timestamp, 1h), tostring(customDimensions.service)"
+      "content": "customEvents\n| where name == 'incident.created'\n| summarize incidents=count() by bin(timestamp, 1h), tostring(customDimensions.service)\n| render timechart"
+    },
+    {
+      "type": "query",
+      "content": "// Mean Time To Resolve (MTTR)\nlet incidents = customEvents\n| where name == 'incident.created'\n| project createdTime = timestamp, incidentId = tostring(customDimensions.id), service = tostring(customDimensions.service), severity = tostring(customDimensions.severity);\nlet remediations = customEvents\n| where name == 'remediation.completed'\n| project resolvedTime = timestamp, incidentId = tostring(customDimensions.incidentId);\nincidents\n| join kind=inner (remediations) on incidentId\n| extend mttr_min = datetime_diff('minute', resolvedTime, createdTime)\n| summarize avg_mttr_min=avg(mttr_min), max_mttr_min=max(mttr_min), min_mttr_min=min(mttr_min) by service, severity\n| render barchart"
+    },
+    {
+      "type": "query",
+      "content": "// SLA Breach Tracking (threshold = 60 minutes)\nlet incidents = customEvents\n| where name == 'incident.created'\n| project createdTime = timestamp, incidentId = tostring(customDimensions.id), service = tostring(customDimensions.service);\nlet remediations = customEvents\n| where name == 'remediation.completed'\n| project resolvedTime = timestamp, incidentId = tostring(customDimensions.incidentId);\nincidents\n| join kind=inner (remediations) on incidentId\n| extend mttr_min = datetime_diff('minute', resolvedTime, createdTime)\n| extend SLA_Breached = iff(mttr_min > 60, 'Yes', 'No')\n| summarize breaches=countif(SLA_Breached == 'Yes'), total=count() by service\n| extend breach_percent = (todouble(breaches) / todouble(total)) * 100\n| render piechart"
+    },
+    {
+      "type": "query",
+      "content": "// Function & Logic App Pipeline Health\ncustomMetrics\n| where name startswith 'pipeline.health.'\n| extend component = tostring(customDimensions.component), status = tostring(customDimensions.status)\n| summarize arg_max(timestamp, *) by component\n| project timestamp, component, status, value\n| render table"
     }
   ]
 }

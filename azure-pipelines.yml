@@ -15,7 +15,7 @@ pool:
     - agent.name -equals LAKHANMISHRA
 
 variables:
-  - group: webapp-publish  # keep your group if used for secrets
+  - group: webapp-publish
   - name: PY_VERSION
     value: '3.12'
 
@@ -25,102 +25,102 @@ stages:
 - stage: Test
   displayName: "Run Unit Tests"
   jobs:
-  - job: RunTests
-    displayName: "Run Python Unit Tests"
-    continueOnError: true
-    steps:
-      - script: |
-          echo "🐍 Checking system Python version..."
-          python --version
-        displayName: "Check system Python version"
+    - job: RunTests
+      displayName: "Run Python Unit Tests"
+      continueOnError: true
+      steps:
+        - script: |
+            echo "🐍 Checking system Python version..."
+            python --version
+          displayName: "Check system Python version"
 
-      - script: |
-          echo "⚙️ Installing dependencies safely..."
-          python -m pip install --upgrade pip
+        - script: |
+            echo "⚙️ Installing dependencies safely..."
+            python -m pip install --upgrade pip
 
-          REM Filter out heavy packages for faster install
-          type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
+            REM Filter out heavy packages for faster install
+            type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
 
-          python -m pip install fastapi uvicorn pytest httpx python-dotenv sentence-transformers ^
-            azure-core azure-cosmos azure-common azure-servicebus azure-storage-blob ^
-            azure-search-documents azure-ai-documentintelligence azure-identity ^
-            azure-keyvault-secrets azure-monitor-opentelemetry-exporter azure-functions ^
-            opentelemetry-sdk opentelemetry-api opentelemetry-exporter-otlp ^
-            opentelemetry-exporter-otlp-proto-grpc opentelemetry-exporter-otlp-proto-http ^
-            opentelemetry-instrumentation opentelemetry-instrumentation-fastapi ^
-            opentelemetry-instrumentation-requests opentelemetry-instrumentation-asgi ^
-            requests --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
+            python -m pip install fastapi uvicorn pytest httpx python-dotenv sentence-transformers ^
+              azure-core azure-cosmos azure-common azure-servicebus azure-storage-blob ^
+              azure-search-documents azure-ai-documentintelligence azure-identity ^
+              azure-keyvault-secrets azure-monitor-opentelemetry-exporter azure-functions ^
+              opentelemetry-sdk opentelemetry-api opentelemetry-exporter-otlp ^
+              opentelemetry-exporter-otlp-proto-grpc opentelemetry-exporter-otlp-proto-http ^
+              opentelemetry-instrumentation opentelemetry-instrumentation-fastapi ^
+              opentelemetry-instrumentation-requests opentelemetry-instrumentation-asgi ^
+              requests --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
 
-          echo "✅ Dependencies installed successfully."
+            echo "✅ Dependencies installed successfully."
 
-          echo "🧩 Checking for .env file..."
-          if not exist .env (
-              echo "Creating placeholder .env file..."
-              echo COSMOS_ENDPOINT=fake-endpoint >> .env
-              echo SERVICEBUS_FQNS=fake-servicebus >> .env
-              echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
-              echo SEARCH_ENDPOINT=fake-search >> .env
-              echo SEARCH_API_KEY=fake-key >> .env
-          )
+            echo "🧩 Checking for .env file..."
+            if not exist .env (
+                echo "Creating placeholder .env file..."
+                echo COSMOS_ENDPOINT=fake-endpoint >> .env
+                echo SERVICEBUS_FQNS=fake-servicebus >> .env
+                echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
+                echo SEARCH_ENDPOINT=fake-search >> .env
+                echo SEARCH_API_KEY=fake-key >> .env
+            )
 
-          echo "🧪 Running tests if available..."
-          IF EXIST tests (
-              python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
-          ) ELSE (
-              echo "⚠️ No tests folder found. Skipping tests..."
-          )
+            echo "🧪 Running tests if available..."
+            IF EXIST tests (
+                python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
+            ) ELSE (
+                echo "⚠️ No tests folder found. Skipping tests..."
+            )
 
-          echo "✅ Test stage completed successfully."
-        displayName: "Install dependencies and run tests"
+            echo "✅ Test stage completed successfully."
+          displayName: "Install dependencies and run tests"
 
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
   dependsOn: Test
-  condition: succeededOrFailed() # Runs even if tests fail, as per original logic
+  condition: succeededOrFailed()
   jobs:
-  - job: DeployJob
-    displayName: "Deploy Application"
-    steps:
-      # ✅ Package only the FastAPI app (api folder inside src)
-      - task: ArchiveFiles@2
-        inputs:
-          rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
-          includeRootFolder: true
-          archiveType: 'zip'
-          archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
-          replaceExistingArchive: true
-        displayName: "📦 Create ZIP package"
+    - job: DeployJob
+      displayName: "Deploy Application"
+      steps:
+        # ✅ Package only the FastAPI app (api folder inside src)
+        - task: ArchiveFiles@2
+          inputs:
+            rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
+            includeRootFolder: true
+            archiveType: 'zip'
+            archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
+            replaceExistingArchive: true
+          displayName: "📦 Create ZIP package"
 
-      - task: PublishBuildArtifacts@1
-        inputs:
-          pathToPublish: '$(Build.ArtifactStagingDirectory)'
-          artifactName: 'drop'
-        displayName: "📤 Publish build artifact"
+        - task: PublishBuildArtifacts@1
+          inputs:
+            pathToPublish: '$(Build.ArtifactStagingDirectory)'
+            artifactName: 'drop'
+          displayName: "📤 Publish build artifact"
 
-      # 🚀 Deploy via Azure WebApp Task (secure ARM API)
-      - task: AzureWebApp@1
-        inputs:
-          azureSubscription: 'My-Azure-Connection'  # 🔑 Your service connection name
-          appType: 'webApp'                         # ✅ Ensures correct runtime deployment
-          appName: 'incident-api-app'             # 🌐 Your Azure App Service name
-          package: '$(Build.ArtifactStagingDirectory)\site.zip'
-          deploymentMethod: 'zipDeploy'
-        displayName: "🚀 Deploy to Azure App Service (Secure Method)"
+        # 🚀 Deploy via Azure WebApp Task (secure ARM API)
+        - task: AzureWebApp@1
+          inputs:
+            azureSubscription: 'My-Azure-Connection'
+            appType: 'webApp'
+            appName: 'incident-api-app'
+            package: '$(Build.ArtifactStagingDirectory)\site.zip'
+            deploymentMethod: 'zipDeploy'
+          displayName: "🚀 Deploy to Azure App Service (Secure Method)"
 
-      # 🔁 Restart App securely using Azure CLI task (Windows CMD mode)
-      - task: AzureCLI@2
-        inputs:
-          azureSubscription: 'My-Azure-Connection'  # ✅ Use your federated service connection
-          scriptType: 'batch'                       # 🪟 Use CMD for self-hosted Windows agent
-          scriptLocation: 'inlineScript'
-          inlineScript: |
-            echo 🔁 Restarting Azure Web App...
-            az webapp restart --name incident-api-app --resource-group incident-rg
-            echo ✅ App restarted successfully!
-        displayName: "Restart Azure Web App (Authenticated CMD Mode)"
+        # 🔁 Restart App securely using Azure CLI task (Windows CMD mode)
+        - task: AzureCLI@2
+          inputs:
+            azureSubscription: 'My-Azure-Connection'
+            scriptType: 'batch'
+            scriptLocation: 'inlineScript'
+            inlineScript: |
+              echo 🔁 Restarting Azure Web App...
+              "C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" webapp restart --name incident-api-app --resource-group incident-rg
+              echo ✅ App restarted successfully!
+          displayName: "Restart Azure Web App (Authenticated CMD Mode)"
 
-      # ✅ Final confirmation
-      - powershell: |
-          Write-Host "🏁 Deployment stage completed successfully!"
-        displayName: "Finalize Deployment"
+        # ✅ Final confirmation
+        - powershell: |
+            Write-Host "🏁 Deployment stage completed successfully!"
+          displayName: "Finalize Deployment"

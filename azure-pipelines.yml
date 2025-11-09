@@ -100,8 +100,8 @@ stages:
         - powershell: |
             Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
 
-            # ✅ Corrected SCM endpoint (without region code)
-            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy"
+            # ✅ Corrected SCM endpoint (region-qualified: eastasia-01)
+            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
             Write-Host "Using deployment URI: $deployUri"
 
             try {
@@ -121,8 +121,8 @@ stages:
         - powershell: |
             Write-Host "🔁 Restarting Azure Web App..."
 
-            # ✅ Corrected Restart URI (without region code)
-            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart"
+            # ✅ Corrected Restart URI (region-qualified)
+            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
             try {
                 $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
                 $headers = @{ Authorization = "Basic $encoded" }

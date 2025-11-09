@@ -14,7 +14,7 @@ pool:
     - agent.name -equals LAKHANMISHRA
 
 variables:
-  - group: webapp-publish
+  - group: webapp-publish  # Contains AZURE_WEBAPP_NAME, AZURE_PUBLISH_USERNAME, AZURE_PUBLISH_PASSWORD
   - name: PY_VERSION
     value: '3.12'
 
@@ -71,6 +71,7 @@ stages:
             echo "✅ Test stage completed successfully."
           displayName: "Install dependencies and run tests"
 
+
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
@@ -81,17 +82,21 @@ stages:
       displayName: "Deploy Application"
       steps:
 
-        # 🧾 VALIDATE CREDENTIALS
+        # 🧾 VALIDATE PUBLISH CREDENTIALS
         - powershell: |
             Write-Host "🔍 Validating Azure publish credentials..."
-            $user = "$(AZURE_PUBLISH_USERNAME)"
-            $user = $user -replace '\\\$','`$'  # ensure correct escaping
-            $pair = "$user:$(AZURE_PUBLISH_PASSWORD)"
+            $user = '$($env:AZURE_PUBLISH_USERNAME)'  # literal string; keep $
+            $pass = '$($env:AZURE_PUBLISH_PASSWORD)'
+            if (-not $user -or -not $pass) {
+                throw "Missing Azure publish credentials."
+            }
+
+            $pair = "$user:$pass"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
+            $checkUri = "https://$env:AZURE_WEBAPP_NAME.scm.eastasia-01.azurewebsites.net/api/settings"
             try {
-                $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/settings"
                 $result = Invoke-RestMethod -Uri $checkUri -Headers $headers -Method GET -TimeoutSec 30
                 if ($result.WEBSITE_SITE_NAME) {
                     Write-Host "✅ Credentials validated for $($result.WEBSITE_SITE_NAME)"
@@ -104,7 +109,8 @@ stages:
             }
           displayName: "Validate Azure Publish Credentials"
 
-        # 📦 CREATE ZIP
+
+        # 📦 CREATE ZIP PACKAGE
         - task: ArchiveFiles@2
           inputs:
             rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
@@ -114,19 +120,22 @@ stages:
             replaceExistingArchive: true
           displayName: "📦 Create ZIP package"
 
-        # 📤 PUBLISH ZIP ARTIFACT
+
+        # 📤 PUBLISH ARTIFACTS
         - task: PublishBuildArtifacts@1
           inputs:
             pathToPublish: '$(Build.ArtifactStagingDirectory)'
             artifactName: 'drop'
           displayName: "📤 Publish build artifact"
 
-        # 🚀 DEPLOY WITH AUTO-RETRY
+
+        # 🚀 DEPLOY USING ZIP DEPLOY (AUTO-RETRY)
         - powershell: |
             Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
-            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
-            $user = "$(AZURE_PUBLISH_USERNAME)" -replace '\\\$','`$'
-            $pair = "$user:$(AZURE_PUBLISH_PASSWORD)"
+            $deployUri = "https://$env:AZURE_WEBAPP_NAME.scm.eastasia-01.azurewebsites.net/api/zipdeploy"
+            $user = '$($env:AZURE_PUBLISH_USERNAME)'
+            $pass = '$($env:AZURE_PUBLISH_PASSWORD)'
+            $pair = "$user:$pass"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
@@ -149,12 +158,14 @@ stages:
             }
           displayName: "Deploy using ZIP Deploy (with Retry)"
 
-        # 🔁 RESTART APP
+
+        # 🔁 RESTART WEB APP
         - powershell: |
             Write-Host "🔁 Restarting Azure Web App..."
-            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
-            $user = "$(AZURE_PUBLISH_USERNAME)" -replace '\\\$','`$'
-            $pair = "$user:$(AZURE_PUBLISH_PASSWORD)"
+            $restartUri = "https://$env:AZURE_WEBAPP_NAME.scm.eastasia-01.azurewebsites.net/api/restart"
+            $user = '$($env:AZURE_PUBLISH_USERNAME)'
+            $pass = '$($env:AZURE_PUBLISH_PASSWORD)'
+            $pair = "$user:$pass"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
@@ -166,6 +177,7 @@ stages:
                 exit 1
             }
           displayName: "Restart Azure Web App"
+
 
         # ✅ FINAL STEP
         - powershell: |

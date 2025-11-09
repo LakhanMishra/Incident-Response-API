@@ -41,6 +41,7 @@ stages:
             echo "✅ Dependencies installed successfully."
           displayName: "Install dependencies and run tests"
 
+
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
@@ -60,7 +61,9 @@ stages:
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
-            $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/settings"
+            # ✅ Correct region-specific SCM hostname
+            $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/settings"
+
             try {
                 $result = Invoke-RestMethod -Uri $checkUri -Headers $headers -Method GET -TimeoutSec 30
                 if ($result.WEBSITE_SITE_NAME) {
@@ -74,6 +77,7 @@ stages:
             }
           displayName: "Validate Azure Publish Credentials"
 
+
         # 📦 CREATE ZIP PACKAGE
         - task: ArchiveFiles@2
           inputs:
@@ -84,6 +88,7 @@ stages:
             replaceExistingArchive: true
           displayName: "📦 Create ZIP package"
 
+
         # 📤 PUBLISH ARTIFACTS
         - task: PublishBuildArtifacts@1
           inputs:
@@ -91,10 +96,11 @@ stages:
             artifactName: 'drop'
           displayName: "📤 Publish build artifact"
 
+
         # 🚀 DEPLOY USING ZIP DEPLOY (AUTO-RETRY)
         - powershell: |
             Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
-            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy"
+            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
             $user = '$(AZURE_PUBLISH_USERNAME)'
             $pass = '$(AZURE_PUBLISH_PASSWORD)'
             $pair = "${user}:${pass}"
@@ -120,10 +126,11 @@ stages:
             }
           displayName: "Deploy using ZIP Deploy (with Retry)"
 
+
         # 🔁 RESTART WEB APP
         - powershell: |
             Write-Host "🔁 Restarting Azure Web App..."
-            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart"
+            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
             $user = '$(AZURE_PUBLISH_USERNAME)'
             $pass = '$(AZURE_PUBLISH_PASSWORD)'
             $pair = "${user}:${pass}"
@@ -138,6 +145,7 @@ stages:
                 exit 1
             }
           displayName: "Restart Azure Web App"
+
 
         # ✅ FINAL STEP
         - powershell: |

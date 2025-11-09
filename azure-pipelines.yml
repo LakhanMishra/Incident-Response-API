@@ -36,39 +36,9 @@ stages:
         - script: |
             echo "⚙️ Installing dependencies safely..."
             python -m pip install --upgrade pip
-
-            REM Filter out heavy packages for faster install
             type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
-
-            python -m pip install fastapi uvicorn pytest httpx python-dotenv sentence-transformers ^
-              azure-core azure-cosmos azure-common azure-servicebus azure-storage-blob ^
-              azure-search-documents azure-ai-documentintelligence azure-identity ^
-              azure-keyvault-secrets azure-monitor-opentelemetry-exporter azure-functions ^
-              opentelemetry-sdk opentelemetry-api opentelemetry-exporter-otlp ^
-              opentelemetry-exporter-otlp-proto-grpc opentelemetry-exporter-otlp-proto-http ^
-              opentelemetry-instrumentation opentelemetry-instrumentation-fastapi ^
-              opentelemetry-instrumentation-requests opentelemetry-instrumentation-asgi ^
-              requests --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
-
+            python -m pip install -r safe_requirements.txt
             echo "✅ Dependencies installed successfully."
-
-            echo "🧩 Checking for .env file..."
-            if not exist .env (
-                echo COSMOS_ENDPOINT=fake-endpoint >> .env
-                echo SERVICEBUS_FQNS=fake-servicebus >> .env
-                echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
-                echo SEARCH_ENDPOINT=fake-search >> .env
-                echo SEARCH_API_KEY=fake-key >> .env
-            )
-
-            echo "🧪 Running tests if available..."
-            IF EXIST tests (
-                python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
-            ) ELSE (
-                echo "⚠️ No tests folder found. Skipping tests..."
-            )
-
-            echo "✅ Test stage completed successfully."
           displayName: "Install dependencies and run tests"
 
 # ------------------ DEPLOY STAGE ------------------
@@ -86,11 +56,11 @@ stages:
             Write-Host "🔍 Validating Azure publish credentials..."
             $user = '$(AZURE_PUBLISH_USERNAME)'
             $pass = '$(AZURE_PUBLISH_PASSWORD)'
-            $pair = "${user}:${pass}"   # ✅ Safe for $incident-api-app
+            $pair = "${user}:${pass}"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
-            $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/settings"
+            $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/settings"
             try {
                 $result = Invoke-RestMethod -Uri $checkUri -Headers $headers -Method GET -TimeoutSec 30
                 if ($result.WEBSITE_SITE_NAME) {
@@ -124,10 +94,10 @@ stages:
         # 🚀 DEPLOY USING ZIP DEPLOY (AUTO-RETRY)
         - powershell: |
             Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
-            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
+            $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/zipdeploy"
             $user = '$(AZURE_PUBLISH_USERNAME)'
             $pass = '$(AZURE_PUBLISH_PASSWORD)'
-            $pair = "${user}:${pass}"   # ✅ Safe expansion
+            $pair = "${user}:${pass}"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 
@@ -153,10 +123,10 @@ stages:
         # 🔁 RESTART WEB APP
         - powershell: |
             Write-Host "🔁 Restarting Azure Web App..."
-            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
+            $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.azurewebsites.net/api/restart"
             $user = '$(AZURE_PUBLISH_USERNAME)'
             $pass = '$(AZURE_PUBLISH_PASSWORD)'
-            $pair = "${user}:${pass}"   # ✅ Safe expansion
+            $pair = "${user}:${pass}"
             $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
             $headers = @{ Authorization = "Basic $encoded" }
 

@@ -83,7 +83,6 @@ stages:
     displayName: "Deploy Application"
     steps:
 
-      # *** NEW TASK ADDED HERE ***
       # ✅ Copy the requirements.txt file into the api folder so it gets deployed
       - task: CopyFiles@2
         inputs:
@@ -98,7 +97,7 @@ stages:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
           includeRootFolder: false
           archiveType: 'zip'
-          archiveFile: '$(Build.ArtifactSt$", "site.zip'
+          archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip' # <-- *** THIS IS THE FIX ***
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package"
 

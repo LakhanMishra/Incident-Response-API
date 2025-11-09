@@ -72,6 +72,7 @@ stages:
             echo "✅ Test stage completed successfully."
           displayName: "Install dependencies and run tests"
 
+
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
@@ -81,6 +82,30 @@ stages:
     - job: DeployJob
       displayName: "Deploy Application"
       steps:
+
+        # 🧾 VALIDATE CREDENTIALS
+        - powershell: |
+            Write-Host "🔍 Validating Azure publish credentials..."
+            $pair = "$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
+            $headers = @{ Authorization = "Basic $encoded" }
+
+            try {
+                $checkUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/settings"
+                $result = Invoke-RestMethod -Uri $checkUri -Headers $headers -Method GET
+                if ($result.WEBSITE_SITE_NAME) {
+                    Write-Host "✅ Credentials validated for $($result.WEBSITE_SITE_NAME)"
+                } else {
+                    throw "Invalid response from Kudu API."
+                }
+            } catch {
+                Write-Host "❌ Invalid publish credentials or network issue: $($_.Exception.Message)"
+                exit 1
+            }
+          displayName: "Validate Azure Publish Credentials"
+
+
+        # 📦 ARCHIVE CODE
         - task: ArchiveFiles@2
           inputs:
             rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
@@ -90,6 +115,7 @@ stages:
             replaceExistingArchive: true
           displayName: "📦 Create ZIP package"
 
+        # 📤 PUBLISH ZIP
         - task: PublishBuildArtifacts@1
           inputs:
             pathToPublish: '$(Build.ArtifactStagingDirectory)'
@@ -99,8 +125,6 @@ stages:
         # 🚀 DEPLOY USING ZIP DEPLOY
         - powershell: |
             Write-Host "🚀 Deploying FastAPI app to Azure Web App..."
-
-            # ✅ Corrected SCM endpoint (region-qualified: eastasia-01)
             $deployUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/zipdeploy"
             Write-Host "Using deployment URI: $deployUri"
 
@@ -108,7 +132,7 @@ stages:
                 $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
                 $headers = @{ Authorization = "Basic $encoded" }
 
-                Invoke-RestMethod -Uri $deployUri -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip" -TimeoutSec 600
+                Invoke-RestMethod -Uri $deployUri -Headers $headers -Method POST -InFile "$(Build.ArtifactStagingDirectory)\site.zip" -TimeoutSec 900
                 Write-Host "✅ Deployment completed successfully!"
             }
             catch {
@@ -117,12 +141,12 @@ stages:
             }
           displayName: "Deploy using ZIP Deploy"
 
+
         # 🔁 RESTART WEB APP
         - powershell: |
             Write-Host "🔁 Restarting Azure Web App..."
-
-            # ✅ Corrected Restart URI (region-qualified)
             $restartUri = "https://$(AZURE_WEBAPP_NAME).scm.eastasia-01.azurewebsites.net/api/restart"
+
             try {
                 $encoded = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$(AZURE_PUBLISH_USERNAME):$(AZURE_PUBLISH_PASSWORD)"))
                 $headers = @{ Authorization = "Basic $encoded" }
@@ -136,6 +160,7 @@ stages:
             }
           displayName: "Restart Azure Web App"
 
+        # ✅ FINAL STEP
         - powershell: |
             Write-Host "🏁 Deployment stage completed successfully!"
           displayName: "Finalize Deployment"

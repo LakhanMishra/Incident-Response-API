@@ -15,7 +15,7 @@ pool:
     - agent.name -equals LAKHANMISHRA
 
 variables:
-  - group: webapp-publish   # keep your group if used for secrets
+  - group: webapp-publish
   - name: PY_VERSION
     value: '3.12'
 
@@ -102,8 +102,8 @@ stages:
         - task: AzureWebApp@1
           inputs:
             azureSubscription: 'My-Azure-Connection'   # 🔑 Your service connection name
-            appType: 'webApp'                          # ✅ Ensures correct runtime deployment
-            appName: 'incident-api-app'                # 🌐 Your Azure App Service name
+            appType: 'webApp'
+            appName: 'incident-api-app'
             package: '$(Build.ArtifactStagingDirectory)\site.zip'
             deploymentMethod: 'zipDeploy'
           displayName: "🚀 Deploy to Azure App Service (Secure Method)"
@@ -111,12 +111,12 @@ stages:
         # 🔁 Restart App securely using Azure CLI task (Windows CMD mode)
         - task: AzureCLI@2
           inputs:
-            azureSubscription: 'My-Azure-Connection'   # ✅ Use your federated service connection
-            scriptType: 'batch'                        # 🪟 Use CMD for self-hosted Windows agent
+            azureSubscription: 'My-Azure-Connection'
+            scriptType: 'batch'
             scriptLocation: 'inlineScript'
             inlineScript: |
               echo 🔁 Restarting Azure Web App...
-              az webapp restart --name incident-api-app --resource-group incident-rg
+              call az webapp restart --name incident-api-app --resource-group incident-rg
               echo ✅ App restarted successfully!
           displayName: "Restart Azure Web App (Authenticated CMD Mode)"
 

@@ -9,6 +9,10 @@ pytest==8.3.3
 anyio==4.11.0
 mock==5.2.0
 
+# ✅ Fix Rust metadata build error (safe versions)
+pydantic==2.9.2
+pydantic-core==2.23.4
+
 # ----------------------------------------
 # Azure SDKs
 # ----------------------------------------
@@ -30,7 +34,6 @@ opentelemetry-instrumentation-asgi==0.56b0
 opentelemetry-instrumentation-fastapi==0.56b0
 opentelemetry-instrumentation-requests==0.56b0
 opentelemetry-util-http==0.56b0
-
 
 # ----------------------------------------
 # Safe pinning for Azure Linux image

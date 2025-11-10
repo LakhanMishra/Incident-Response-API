@@ -57,7 +57,11 @@ stages:
           echo "🧪 Running tests if available..."
           IF EXIST tests (
               echo "Setting PYTHONPATH to include src/api for imports..."
-              set PYTHONPATH=%PYTHONPATH%;%System.DefaultWorkingDirectory%\src\api
+              
+              REM ✅✅✅ THIS IS THE FIX ✅✅✅
+              REM Set the path directly without relying on an existing %PYTHONPATH%
+              set "PYTHONPATH=%System.DefaultWorkingDirectory%\src\api"
+              
               echo "PYTHONPATH is now: %PYTHONPATH%"
               
               REM Run pytest

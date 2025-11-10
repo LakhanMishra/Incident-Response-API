@@ -1,7 +1,7 @@
 # ============================================
 # FastAPI CI/CD Pipeline (Azure DevOps)
 # Self-Hosted Windows Agent: LAKHANMISHRA
-# ✅ Handles .env, Long Paths, and Safe Installs
+# ✅ Handles .env, Long Paths, Base64 Fix, Safe Installs
 # ============================================
 
 trigger:
@@ -55,7 +55,7 @@ stages:
         displayName: "Install Dependencies"
         continueOnError: true
 
-      # 3️⃣ Create fake .env file for testing (root-level)
+      # 3️⃣ Create valid fake .env file for testing (Base64 fix)
       - script: |
           echo "🧩 Preparing .env file..."
           if not exist .env (
@@ -63,7 +63,8 @@ stages:
               echo COSMOS_KEY=fakekey123>>.env
               echo SERVICEBUS_FQNS=fake-bus.servicebus.windows.net>>.env
               echo SERVICEBUS_QUEUE=incidents>>.env
-              echo STORAGE_ACCOUNT_KEY=fakekey123>>.env
+              REM ✅ Use Base64-safe fake key to avoid AzureSigningError
+              echo STORAGE_ACCOUNT_KEY=ZmFrZWtleTEyMw==>>.env
               echo BLOB_ACCOUNT_URL=https://fakeaccount.blob.core.windows.net>>.env
               echo BLOB_CONTAINER=forensics>>.env
               echo SEARCH_ENDPOINT=https://fake-search.search.windows.net>>.env

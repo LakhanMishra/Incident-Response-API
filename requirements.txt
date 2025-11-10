@@ -1,13 +1,11 @@
-Core Framework
-
+#Core Framework
 fastapi
 uvicorn[standard]
 gunicorn
 python-dotenv
 httpx
 
-Azure SDK
-
+#Azure SDK
 azure-cosmos
 azure-servicebus
 azure-storage-blob
@@ -16,8 +14,7 @@ azure-identity
 azure-keyvault-secrets
 azure-ai-documentintelligence
 
-OpenTelemetry
-
+#OpenTelemetry
 azure-monitor-opentelemetry-exporter
 opentelemetry-instrumentation-fastapi
 opentelemetry-instrumentation-requests

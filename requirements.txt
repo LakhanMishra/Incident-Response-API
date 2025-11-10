@@ -21,17 +21,18 @@ azure-keyvault-secrets
 azure-ai-documentintelligence
 
 # ----------------------------------------
-# OpenTelemetry (auto-resolve compatible versions)
+# OpenTelemetry (Aligned & Conflict-Free)
 # ----------------------------------------
 azure-monitor-opentelemetry-exporter==1.0.0b44
-opentelemetry-api
-opentelemetry-sdk
-opentelemetry-semantic-conventions
-opentelemetry-instrumentation
-opentelemetry-instrumentation-asgi
-opentelemetry-instrumentation-fastapi
-opentelemetry-instrumentation-requests
-opentelemetry-util-http
+opentelemetry-api==1.35.0
+opentelemetry-sdk==1.35.0
+opentelemetry-semantic-conventions==0.57b0
+opentelemetry-instrumentation==0.57b0
+opentelemetry-instrumentation-asgi==0.57b0
+opentelemetry-instrumentation-fastapi==0.57b0
+opentelemetry-instrumentation-requests==0.57b0
+opentelemetry-util-http==0.57b0
+
 
 # ----------------------------------------
 # Safe pinning for Azure Linux image

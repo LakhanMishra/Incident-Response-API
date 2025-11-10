@@ -1,6 +1,6 @@
 from unittest.mock import patch
 from fastapi.testclient import TestClient
-from src.api.main import app
+from api.main import app   # ✅ use api.main, not src.api.main
 from datetime import datetime
 
 client = TestClient(app)
@@ -26,11 +26,12 @@ def test_create_gateway_incident():
         "remediation_suggestions": ["scale_out", "observe"]
     }
 
+    # ✅ Correct patch targets (match actual imports in api.main)
     with (
-        patch("src.api.services.storage_client.archive_payload", return_value="blob-ok"),
-        patch("src.api.services.cosmos_client.save_incident", return_value=mock_incident),
-        patch("src.api.services.search_client.upsert_incident_vector", return_value=None),
-        patch("src.api.services.servicebus_client.send_incident_event", return_value=None)
+        patch("api.services.storage_client.archive_payload", return_value="blob-ok"),
+        patch("api.services.cosmos_client.save_incident", return_value=mock_incident),
+        patch("api.services.search_client.upsert_incident_vector", return_value=None),
+        patch("api.services.servicebus_client.send_incident_event", return_value=None)
     ):
         response = client.post("/incidents", json=payload)
 

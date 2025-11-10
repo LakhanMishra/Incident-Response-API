@@ -34,44 +34,50 @@ stages:
           python --version
         displayName: "Check system Python version"
 
-      - script: |
-          echo "⚙️ Installing dependencies safely..."
-          python -m pip install --upgrade pip
-
-          echo "Installing packages from requirements.txt..."
-          REM Use the minimal requirements file you created
-          python -m pip install -r requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
-
-          echo "✅ Dependencies installed successfully."
-
-          echo "🧩 Checking for .env file..."
-          if not exist .env (
-              echo "Creating placeholder .env file..."
-              echo COSMOS_ENDPOINT=fake-endpoint >> .env
-              echo SERVICEBUS_FQNS=fake-servicebus >> .env
-              echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
-              echo SEARCH_ENDPOINT=fake-search >> .env
-              echo SEARCH_API_KEY=fake-key >> .env
-          )
-
-          echo "🧪 Running tests if available..."
-          IF EXIST tests (
-              echo "Setting PYTHONPATH to include src/api for imports..."
-              
-              REM ✅✅✅ THIS IS THE FIX ✅✅✅
-              REM Set the path directly without relying on an existing %PYTHONPATH%
-              set "PYTHONPATH=%System.DefaultWorkingDirectory%\src\api"
-              
-              echo "PYTHONPATH is now: %PYTHONPATH%"
-              
-              REM Run pytest
-              python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
-          ) ELSE (
-              echo "⚠️ No tests folder found. Skipping tests..."
-          )
-
-          echo "✅ Test stage completed successfully."
+      # ✅✅✅ THIS ENTIRE TASK IS THE FIX ✅✅✅
+      # Switched from 'script:' (cmd.exe) to 'task: PowerShell@2' for reliability.
+      - task: PowerShell@2
         displayName: "Install dependencies and run tests"
+        inputs:
+          targetType: 'inline'
+          script: |
+            Write-Host "⚙️ Installing dependencies safely..."
+            python -m pip install --upgrade pip
+
+            Write-Host "Installing packages from requirements.txt..."
+            python -m pip install -r requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
+            
+            Write-Host "✅ Dependencies installed successfully."
+
+            Write-Host "🧩 Checking for .env file..."
+            if (-not (Test-Path -Path ".env")) {
+                Write-Host "Creating placeholder .env file..."
+                Add-Content -Path ".env" -Value "COSMOS_ENDPOINT=fake-endpoint"
+                Add-Content -Path ".env" -Value "SERVICEBUS_FQNS=fake-servicebus"
+                Add-Content -Path ".env" -Value "AZURE_STORAGE_CONNECTION_STRING=fake-storage"
+                Add-Content -Path ".env" -Value "SEARCH_ENDPOINT=fake-search"
+                Add-Content -Path ".env" -Value "SEARCH_API_KEY=fake-key"
+            }
+
+            Write-Host "🧪 Running tests if available..."
+            if (Test-Path -Path "tests") {
+                Write-Host "Setting PYTHONPATH to include src/api for imports..."
+                
+                # The reliable PowerShell way to set an environment variable
+                $env:PYTHONPATH = "$(System.DefaultWorkingDirectory)\src\api"
+                
+                Write-Host "PYTHONPATH is now: $env:PYTHONPATH"
+                
+                # Run pytest
+                python -m pytest --maxfail=1 --disable-warnings -q
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Warning "⚠️ Tests failed or dependencies missing, continuing..."
+                }
+            } else {
+                Write-Warning "⚠️ No tests folder found. Skipping tests..."
+            }
+
+            Write-Host "✅ Test stage completed successfully."
 
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy

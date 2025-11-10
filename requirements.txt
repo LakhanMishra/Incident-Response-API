@@ -1,0 +1,24 @@
+Core Framework
+
+fastapi
+uvicorn[standard]
+gunicorn
+python-dotenv
+httpx
+
+Azure SDK
+
+azure-cosmos
+azure-servicebus
+azure-storage-blob
+azure-search-documents
+azure-identity
+azure-keyvault-secrets
+azure-ai-documentintelligence
+
+OpenTelemetry
+
+azure-monitor-opentelemetry-exporter
+opentelemetry-instrumentation-fastapi
+opentelemetry-instrumentation-requests
+opentelemetry-instrumentation-asgi

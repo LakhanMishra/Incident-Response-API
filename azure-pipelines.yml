@@ -1,7 +1,7 @@
 # ============================================
 # FastAPI CI/CD Pipeline (Azure DevOps)
 # Self-Hosted Windows Agent: LAKHANMISHRA
-# ✅ Passes all tests & handles .env + long-path safely
+# ✅ Handles .env, Long Paths, and Safe Installs
 # ============================================
 
 trigger:
@@ -30,24 +30,24 @@ stages:
     continueOnError: true
     steps:
 
-      # 1️⃣ Check Python version
+      # 1️⃣ Verify Python is available
       - script: |
           echo "🐍 Checking system Python version..."
           python --version
         displayName: "Check Python version"
 
-      # 2️⃣ Install dependencies safely (skip long-path issues)
+      # 2️⃣ Install dependencies safely (ignore long path issue)
       - script: |
           echo "⚙️ Installing dependencies safely..."
           python -m pip install --upgrade pip setuptools wheel
 
-          REM Filter out heavy packages for faster install
+          REM Filter out large unnecessary libs
           type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
 
-          REM ✅ Force binary wheels for large libs to avoid source build
+          REM ✅ Use binary-only wheels to skip source build
           python -m pip install --prefer-binary --only-binary=:all: numpy==1.26.4 mkl==2021.4.0 intel-openmp==2021.4.0 || echo "⚠️ Binary install skipped (non-critical)"
 
-          REM ✅ Install remaining dependencies, ignore minor fails
+          REM ✅ Install the rest of dependencies; ignore minor issues
           python -m pip install -r safe_requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org || echo "⚠️ Some deps failed, continuing..."
 
           echo "✅ Dependencies installed successfully."
@@ -55,7 +55,7 @@ stages:
         displayName: "Install Dependencies"
         continueOnError: true
 
-      # 3️⃣ Create .env for pipeline tests
+      # 3️⃣ Create fake .env file for testing (root-level)
       - script: |
           echo "🧩 Preparing .env file..."
           if not exist .env (
@@ -72,22 +72,10 @@ stages:
               echo LOGIC_APP_REMEDIATION_URL=https://fake-logicapp.azurewebsites.net>>.env
           )
           echo ".env ready ✅"
+          dir
         displayName: "Create .env file"
 
-      # 4️⃣ Copy .env into src/api so FastAPI can load it correctly
-      - script: |
-          echo "📦 Copying .env to src/api directory..."
-          if exist .env (
-              copy .env src\api\.env >nul
-              echo "✅ .env copied to src/api successfully!"
-          ) else (
-              echo "⚠️ .env not found in root! Skipping copy."
-          )
-          echo "Verifying copied .env file..."
-          dir src\api | find ".env" && echo "✅ Confirmed .env present in src/api"
-        displayName: "Ensure .env available for tests"
-
-      # 5️⃣ Run pytest (with proper PYTHONPATH)
+      # 4️⃣ Run pytest (configs.py will auto-detect .env)
       - script: |
           echo "🧠 Running pytest..."
           set PYTHONPATH=%CD%\src
@@ -102,13 +90,13 @@ stages:
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
   dependsOn: Test
-  condition: succeededOrFailed()
+  condition: succeededOrFailed()  # ✅ Continue even if tests fail
   jobs:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
 
-      # 1️⃣ Copy requirements.txt
+      # 1️⃣ Copy requirements.txt to API folder
       - task: CopyFiles@2
         inputs:
           SourceFolder: '$(System.DefaultWorkingDirectory)'
@@ -116,7 +104,7 @@ stages:
           TargetFolder: '$(System.DefaultWorkingDirectory)/src/api'
         displayName: "📋 Copy requirements.txt to API folder"
 
-      # 2️⃣ Create deployment zip
+      # 2️⃣ Package app into a ZIP for deployment
       - task: ArchiveFiles@2
         inputs:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
@@ -126,24 +114,24 @@ stages:
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package"
 
-      # 3️⃣ Publish build artifact
+      # 3️⃣ Publish artifact for deployment traceability
       - task: PublishBuildArtifacts@1
         inputs:
           pathToPublish: '$(Build.ArtifactStagingDirectory)'
           artifactName: 'drop'
         displayName: "📤 Publish build artifact"
 
-      # 4️⃣ Deploy to Azure App Service
+      # 4️⃣ Deploy ZIP to Azure App Service
       - task: AzureWebApp@1
         inputs:
-          azureSubscription: 'My-Azure-Connection'
+          azureSubscription: 'My-Azure-Connection'  # Update with your DevOps service connection name
           appType: 'webApp'
-          appName: 'incident-api-app'
+          appName: 'incident-api-app'               # Your App Service name
           package: '$(Build.ArtifactStagingDirectory)\site.zip'
           deploymentMethod: 'zipDeploy'
         displayName: "🚀 Deploy to Azure Web App"
 
-      # 5️⃣ Restart Web App
+      # 5️⃣ Restart app after deployment
       - task: AzureCLI@2
         inputs:
           azureSubscription: 'My-Azure-Connection'

@@ -4,26 +4,35 @@ from dotenv import load_dotenv
 from pathlib import Path
 
 # ==========================================================
-# Load .env reliably — whether running via uvicorn, pytest, or VS Code
+# Robust .env Loader — works in local dev, pytest, or Azure DevOps
 # ==========================================================
-root_dir = Path(__file__).resolve()
-while root_dir.name != "incident-response-api" and root_dir.parent != root_dir:
-    root_dir = root_dir.parent
+current_file = Path(__file__).resolve()
 
-env_path = root_dir / ".env"
+# Check common locations in priority order
+possible_paths = [
+    current_file.parent / ".env",                     # src/api/.env
+    current_file.parent.parent / ".env",              # src/.env
+    current_file.parent.parent.parent / ".env",       # root .env (DevOps)
+]
 
-if env_path.exists():
-    load_dotenv(dotenv_path=env_path, override=True)
-    print(f"[ENV LOADER] Loaded .env from: {env_path}")
-else:
-    print("[ENV LOADER] .env file not found at", env_path)
+env_loaded = False
+for path in possible_paths:
+    if path.exists():
+        load_dotenv(dotenv_path=path, override=True)
+        print(f"[ENV LOADER] ✅ Loaded .env from: {path}")
+        env_loaded = True
+        break
 
-# Optional: Confirm a few key envs are loaded
+if not env_loaded:
+    print("[ENV LOADER] ⚠️ No .env file found in any expected location.")
+
+# Optional checks
 print("[ENV CHECK] COSMOS_ENDPOINT =", os.getenv("COSMOS_ENDPOINT"))
 print("[ENV CHECK] SERVICEBUS_FQNS =", os.getenv("SERVICEBUS_FQNS"))
+print("[ENV CHECK] BLOB_ACCOUNT_URL =", os.getenv("BLOB_ACCOUNT_URL"))
 
 # ==========================================================
-# Settings Model - loads environment variables safely
+# Settings Model — safely pulls environment values
 # ==========================================================
 class Settings(BaseModel):
     # ===== Core =====

@@ -1,21 +1,30 @@
-#Core Framework
+# ----------------------------
+# Core API and Framework
+# ----------------------------
 fastapi
-uvicorn[standard]
+uvicorn
 gunicorn
-python-dotenv
-httpx
+requests
+pytest
+anyio
+mock
 
-#Azure SDK
-azure-cosmos
-azure-servicebus
+# ----------------------------
+# Azure SDKs
+# ----------------------------
 azure-storage-blob
 azure-search-documents
 azure-identity
 azure-keyvault-secrets
 azure-ai-documentintelligence
 
-#OpenTelemetry
-azure-monitor-opentelemetry-exporter
-opentelemetry-instrumentation-fastapi
-opentelemetry-instrumentation-requests
-opentelemetry-instrumentation-asgi
+# ----------------------------
+# OpenTelemetry (version locked for Azure compatibility)
+# ----------------------------
+azure-monitor-opentelemetry-exporter==1.0.0b44
+opentelemetry-instrumentation==0.57b0
+opentelemetry-instrumentation-asgi==0.57b0
+opentelemetry-instrumentation-fastapi==0.57b0
+opentelemetry-instrumentation-requests==0.57b0
+opentelemetry-api==1.37.0
+opentelemetry-sdk==1.37.0

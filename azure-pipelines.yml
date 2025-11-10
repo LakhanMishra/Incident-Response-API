@@ -1,7 +1,7 @@
 # ============================================
-# FastAPI CI/CD Pipeline (Secure Azure Deploy)
+# FastAPI CI/CD Pipeline (Azure DevOps)
 # Works on Self-Hosted Windows Agent (LAKHANMISHRA)
-# Uses AzureWebApp task (no Kudu dependency)
+# Includes Unit Tests + Secure WebApp Deployment
 # ============================================
 
 trigger:
@@ -15,7 +15,7 @@ pool:
     - agent.name -equals LAKHANMISHRA
 
 variables:
-  - group: webapp-publish  # for secrets if needed
+  - group: webapp-publish  # 🔑 For storing Azure secrets (optional)
   - name: PY_VERSION
     value: '3.12'
 
@@ -26,70 +26,73 @@ stages:
   displayName: "Run Unit Tests"
   jobs:
   - job: RunTests
-    displayName: "Run Python Unit Tests"
+    displayName: "Execute Python Unit Tests"
     continueOnError: true
     steps:
+      # 1️⃣ Ensure Python is ready
       - script: |
           echo "🐍 Checking system Python version..."
           python --version
-        displayName: "Check system Python version"
+        displayName: "Check Python version"
 
+      # 2️⃣ Install dependencies (light mode)
       - script: |
-          echo "⚙️ Installing dependencies safely..."
+          echo "⚙️ Installing dependencies..."
           python -m pip install --upgrade pip
 
-          REM Filter out heavy packages for faster install
+          REM Create lightweight dependency list
           type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
 
           python -m pip install -r safe_requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
           echo "✅ Dependencies installed successfully."
+        displayName: "Install Dependencies"
 
-          echo "🧩 Checking for .env file..."
+      # 3️⃣ Ensure .env exists (for fake config in pipeline)
+      - script: |
+          echo "🧩 Preparing .env file..."
           if not exist .env (
-              echo "Creating placeholder .env file..."
-              echo COSMOS_ENDPOINT=fake-endpoint>>.env
-              echo SERVICEBUS_FQNS=fake-servicebus>>.env
-              echo AZURE_STORAGE_CONNECTION_STRING=fake-storage>>.env
-              echo SEARCH_ENDPOINT=fake-search>>.env
-              echo SEARCH_API_KEY=fake-key>>.env
-              echo BLOB_ACCOUNT_URL=https://fakeaccount.blob.core.windows.net>>.env
+              echo COSMOS_ENDPOINT=https://fake-cosmos.documents.azure.com:443/>>.env
+              echo COSMOS_KEY=fakekey123>>.env
+              echo SERVICEBUS_FQNS=fake-bus.servicebus.windows.net>>.env
+              echo SERVICEBUS_QUEUE=incidents>>.env
               echo STORAGE_ACCOUNT_KEY=fakekey123>>.env
+              echo BLOB_ACCOUNT_URL=https://fakeaccount.blob.core.windows.net>>.env
+              echo BLOB_CONTAINER=forensics>>.env
+              echo SEARCH_ENDPOINT=https://fake-search.search.windows.net>>.env
+              echo SEARCH_ADMIN_KEY=fake-key>>.env
+              echo SEARCH_INDEX_NAME=incidents-index>>.env
+              echo LOGIC_APP_REMEDIATION_URL=https://fake-logicapp.azurewebsites.net>>.env
           )
+          echo ".env ready ✅"
+        displayName: "Create .env file"
 
-          echo "🧪 Running tests if available..."
-
-          REM ✅ Add src to PYTHONPATH so 'api' package is found
+      # 4️⃣ Run tests with PYTHONPATH set
+      - script: |
+          echo "🧠 Running pytest..."
           set PYTHONPATH=%CD%\src
-
-          IF EXIST tests (
-              echo "🧠 Running pytest..."
-              python -m pytest -v --maxfail=1 --disable-warnings || echo "⚠️ Tests failed or dependencies missing, continuing..."
-          ) ELSE (
-              echo "⚠️ No tests folder found. Skipping tests..."
-          )
-
-          echo "✅ Test stage completed successfully."
-        displayName: "Install dependencies and run tests"
+          cd $(System.DefaultWorkingDirectory)
+          python -m pytest -v --maxfail=1 --disable-warnings
+        displayName: "Run Unit Tests"
+        continueOnError: true
 
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
   dependsOn: Test
-  condition: succeededOrFailed() # Continue even if tests fail
+  condition: succeededOrFailed() # ✅ Continue even if tests fail
   jobs:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
-
-      # ✅ Copy requirements.txt to API folder
+      # 1️⃣ Copy requirements.txt to src/api
       - task: CopyFiles@2
         inputs:
           SourceFolder: '$(System.DefaultWorkingDirectory)'
           Contents: 'requirements.txt'
           TargetFolder: '$(System.DefaultWorkingDirectory)/src/api'
-        displayName: '📋 Copy requirements.txt to api folder'
+        displayName: "📋 Copy requirements.txt to API folder"
 
-      # ✅ Package only the FastAPI app (api folder inside src)
+      # 2️⃣ Zip the API app for deployment
       - task: ArchiveFiles@2
         inputs:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
@@ -99,24 +102,24 @@ stages:
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package"
 
-      # ✅ Publish artifact for review
+      # 3️⃣ Publish artifact
       - task: PublishBuildArtifacts@1
         inputs:
           pathToPublish: '$(Build.ArtifactStagingDirectory)'
           artifactName: 'drop'
         displayName: "📤 Publish build artifact"
 
-      # 🚀 Deploy via AzureWebApp Task
+      # 4️⃣ Deploy to Azure Web App
       - task: AzureWebApp@1
         inputs:
-          azureSubscription: 'My-Azure-Connection'  # 🔑 Your service connection
+          azureSubscription: 'My-Azure-Connection'  # 🔑 Update with your service connection name
           appType: 'webApp'
-          appName: 'incident-api-app'               # 🌐 Your Azure App Service
+          appName: 'incident-api-app'              # 🌐 Your App Service name
           package: '$(Build.ArtifactStagingDirectory)\site.zip'
           deploymentMethod: 'zipDeploy'
-        displayName: "🚀 Deploy to Azure App Service (Secure Method)"
+        displayName: "🚀 Deploy to Azure Web App"
 
-      # 🔁 Restart App securely using Azure CLI
+      # 5️⃣ Restart App after deployment
       - task: AzureCLI@2
         inputs:
           azureSubscription: 'My-Azure-Connection'
@@ -128,9 +131,9 @@ stages:
             Write-Host "Restarting Azure Web App..."
             az webapp restart --name incident-api-app --resource-group incident-rg
             Write-Host "App restarted successfully!"
-        displayName: "Restart Azure Web App (Authenticated PS Mode)"
+        displayName: "♻️ Restart Azure Web App"
 
-      # ✅ Final confirmation
+      # 6️⃣ Final confirmation
       - powershell: |
-          Write-Host "🏁 Deployment stage completed successfully!"
-        displayName: "Finalize Deployment"
+          Write-Host "🏁 Deployment completed successfully!"
+        displayName: "✅ Finalize Deployment"

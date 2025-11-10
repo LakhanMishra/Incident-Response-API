@@ -41,31 +41,26 @@ stages:
           REM Filter out heavy packages for faster install
           type requirements.txt | findstr /V "torch" | findstr /V "tensorflow" > safe_requirements.txt
 
-          python -m pip install fastapi uvicorn pytest httpx python-dotenv sentence-transformers ^
-            azure-core azure-cosmos azure-common azure-servicebus azure-storage-blob ^
-            azure-search-documents azure-ai-documentintelligence azure-identity ^
-            azure-keyvault-secrets azure-monitor-opentelemetry-exporter azure-functions ^
-            opentelemetry-sdk opentelemetry-api opentelemetry-exporter-otlp ^
-            opentelemetry-exporter-otlp-proto-grpc opentelemetry-exporter-otlp-proto-http ^
-            opentelemetry-instrumentation opentelemetry-instrumentation-fastapi ^
-            opentelemetry-instrumentation-requests opentelemetry-instrumentation-asgi ^
-            requests --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
-
+          python -m pip install -r safe_requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
           echo "✅ Dependencies installed successfully."
 
           echo "🧩 Checking for .env file..."
           if not exist .env (
               echo "Creating placeholder .env file..."
-              echo COSMOS_ENDPOINT=fake-endpoint >> .env
-              echo SERVICEBUS_FQNS=fake-servicebus >> .env
-              echo AZURE_STORAGE_CONNECTION_STRING=fake-storage >> .env
-              echo SEARCH_ENDPOINT=fake-search >> .env
-              echo SEARCH_API_KEY=fake-key >> .env
+              echo COSMOS_ENDPOINT=fake-endpoint>>.env
+              echo SERVICEBUS_FQNS=fake-servicebus>>.env
+              echo AZURE_STORAGE_CONNECTION_STRING=fake-storage>>.env
+              echo SEARCH_ENDPOINT=fake-search>>.env
+              echo SEARCH_API_KEY=fake-key>>.env
           )
 
           echo "🧪 Running tests if available..."
+
+          REM ✅ Add src to PYTHONPATH so 'api' package is found
+          set PYTHONPATH=%CD%\src
+
           IF EXIST tests (
-              python -m pytest --maxfail=1 --disable-warnings -q || echo "⚠️ Tests failed or dependencies missing, continuing..."
+              python -m pytest -v --maxfail=1 --disable-warnings || echo "⚠️ Tests failed or dependencies missing, continuing..."
           ) ELSE (
               echo "⚠️ No tests folder found. Skipping tests..."
           )
@@ -97,7 +92,7 @@ stages:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
           includeRootFolder: false
           archiveType: 'zip'
-          archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip' # <-- *** THIS IS THE FIX ***
+          archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package"
 
@@ -112,7 +107,7 @@ stages:
         inputs:
           azureSubscription: 'My-Azure-Connection'  # 🔑 Your service connection name
           appType: 'webApp'                         # ✅ Ensures correct runtime deployment
-          appName: 'incident-api-app'             # 🌐 Your Azure App Service name
+          appName: 'incident-api-app'               # 🌐 Your Azure App Service name
           package: '$(Build.ArtifactStagingDirectory)\site.zip'
           deploymentMethod: 'zipDeploy'
         displayName: "🚀 Deploy to Azure App Service (Secure Method)"
@@ -120,8 +115,8 @@ stages:
       # 🔁 Restart App securely using Azure CLI task (PowerShell mode)
       - task: AzureCLI@2
         inputs:
-          azureSubscription: 'My-Azure-Connection'  # ✅ Use your federated service connection
-          scriptType: 'ps'                          # PowerShell for stability on Windows
+          azureSubscription: 'My-Azure-Connection'
+          scriptType: 'ps'
           scriptLocation: 'inlineScript'
           inlineScript: |
             Write-Host "Waiting 5 seconds for deployment to settle..."

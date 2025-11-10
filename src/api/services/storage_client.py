@@ -1,7 +1,8 @@
 import json
 from datetime import datetime
 from azure.storage.blob import BlobServiceClient
-from ..configs import settings
+# ✅ FIXED IMPORT (removed dots)
+from configs import settings
 
 
 def _get_blob_service_client():

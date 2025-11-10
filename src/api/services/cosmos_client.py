@@ -1,9 +1,10 @@
 from azure.cosmos import CosmosClient, PartitionKey
 from typing import Dict, Any
-from . import search_client as search
-from ..configs import settings
+# ✅ FIXED IMPORTS (removed dots)
+from services import search_client as search
+from configs import settings
 import uuid, datetime as dt
-from .embeddings import embed_text  # ✅ Added import
+from services.embeddings import embed_text  # ✅ FIXED IMPORT
 
 
 _client = None

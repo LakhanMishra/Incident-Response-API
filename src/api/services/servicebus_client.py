@@ -1,7 +1,8 @@
 # src/api/services/servicebus_client.py
 import json
 from azure.servicebus import ServiceBusClient, ServiceBusMessage
-from ..configs import settings
+# ✅ FIXED IMPORT (removed dots)
+from configs import settings
 
 def _get_sb_client():
     """

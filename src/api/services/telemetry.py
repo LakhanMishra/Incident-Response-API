@@ -6,7 +6,8 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExport
 from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
-from ..configs import settings
+# ✅ FIXED IMPORT (removed dots)
+from configs import settings
 
 
 def setup_tracing(service_name: str = "incident-api", app=None):

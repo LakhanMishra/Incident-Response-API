@@ -3,8 +3,9 @@ import json
 import requests
 from azure.search.documents import SearchClient
 from azure.core.credentials import AzureKeyCredential
-from ..configs import settings
-from .embeddings import embed_text
+# ✅ FIXED IMPORTS (removed dots)
+from configs import settings
+from services.embeddings import embed_text
 
 _client = None
 

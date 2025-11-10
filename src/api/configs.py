@@ -4,35 +4,33 @@ from dotenv import load_dotenv
 from pathlib import Path
 
 # ==========================================================
-# Robust .env Loader — works in local dev, pytest, or Azure DevOps
+# Load .env reliably
 # ==========================================================
-current_file = Path(__file__).resolve()
+# This path logic finds the .env file whether running from:
+# 1. `src/api` (local uvicorn) -> finds `../../.env`
+# 2. `incident-response-api` (local pytest) -> finds `.env`
+# 3. `/home/site/wwwroot` (Azure) -> does not load .env, uses real env vars
 
-# Check common locations in priority order
-possible_paths = [
-    current_file.parent / ".env",                     # src/api/.env
-    current_file.parent.parent / ".env",              # src/.env
-    current_file.parent.parent.parent / ".env",       # root .env (DevOps)
-]
+# Start from the current file's directory (src/api/configs.py)
+env_path = Path(__file__).parent.parent.parent / ".env"
 
-env_loaded = False
-for path in possible_paths:
-    if path.exists():
-        load_dotenv(dotenv_path=path, override=True)
-        print(f"[ENV LOADER] ✅ Loaded .env from: {path}")
-        env_loaded = True
-        break
+if not env_path.exists():
+    # Fallback for running from root (e.g., pytest)
+    env_path = Path.cwd() / ".env"
 
-if not env_loaded:
-    print("[ENV LOADER] ⚠️ No .env file found in any expected location.")
+if env_path.exists():
+    load_dotenv(dotenv_path=env_path, override=True)
+    print(f"[ENV LOADER] Loaded .env from: {env_path}")
+else:
+    print(f"[ENV LOADER] .env file not found. Relying on environment variables.")
 
-# Optional checks
+# Optional: Confirm a few key envs are loaded
 print("[ENV CHECK] COSMOS_ENDPOINT =", os.getenv("COSMOS_ENDPOINT"))
 print("[ENV CHECK] SERVICEBUS_FQNS =", os.getenv("SERVICEBUS_FQNS"))
-print("[ENV CHECK] BLOB_ACCOUNT_URL =", os.getenv("BLOB_ACCOUNT_URL"))
+
 
 # ==========================================================
-# Settings Model — safely pulls environment values
+# Settings Model - loads environment variables safely
 # ==========================================================
 class Settings(BaseModel):
     # ===== Core =====

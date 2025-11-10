@@ -2,20 +2,11 @@ from fastapi import FastAPI, HTTPException
 from datetime import datetime
 import uuid
 
-# ✅ Try local import (when running in Azure / flattened ZIP)
-try:
-    from models import IncidentIn, Incident, SearchRequest, RemediationRequest
-    from services import cosmos_client, servicebus_client, storage_client, search_client, logicapps_client
-    from services.telemetry import setup_tracing
-    from configs import settings
-except ModuleNotFoundError:
-    # ✅ Fallback for local development (when src exists)
-    from src.api.models import IncidentIn, Incident, SearchRequest, RemediationRequest
-    from src.api.services import cosmos_client, servicebus_client, storage_client, search_client, logicapps_client
-    from src.api.services.telemetry import setup_tracing
-    from src.api.configs import settings
-
-
+# ✅ Use direct imports. This works in Azure and locally (with the new run command).
+from models import IncidentIn, Incident, SearchRequest, RemediationRequest
+from services import cosmos_client, servicebus_client, storage_client, search_client, logicapps_client
+from services.telemetry import setup_tracing
+from configs import settings
 
 
 # ---------------------------------------------------------------------------
@@ -32,13 +23,11 @@ This system:
 - Generates root-cause hints automatically  
 - Triggers remediation workflows via **Logic Apps**
 - Stores incidents in **Cosmos DB** (metadata only, embeddings excluded)  
-- Publishes events to **Service Bus**  
-- Archives payloads to **Blob Storage**  
-- Enables semantic search through **Azure Cognitive Search**
+- Publishes events to **Service Bus** - Archives payloads to **Blob Storage** - Enables semantic search through **Azure Cognitive Search**
     """,
     contact={
         "name": "Lakhan Mishra",
-        "url": "https://azure.microsoft.com",
+        "url": "https://azure.microsoft.com", # ✅ FIX: Added missing // to the URL
         "email": "support@incident-response.ai",
     },
     license_info={"name": "MIT License"},

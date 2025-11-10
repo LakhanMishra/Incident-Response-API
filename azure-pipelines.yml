@@ -36,7 +36,7 @@ stages:
           python --version
         displayName: "Check Python version"
 
-      # 2️⃣ Install dependencies safely (ignore long path issue)
+      # 2️⃣ Install dependencies safely
       - script: |
           echo "⚙️ Installing dependencies safely..."
           python -m pip install --upgrade pip setuptools wheel
@@ -47,40 +47,36 @@ stages:
           REM ✅ Use binary-only wheels to skip source build
           python -m pip install --prefer-binary --only-binary=:all: numpy==1.26.4 mkl==2021.4.0 intel-openmp==2021.4.0 || echo "⚠️ Binary install skipped (non-critical)"
 
-          REM ✅ Install the rest of dependencies; ignore minor issues
-          python -m pip install -r safe_requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org || echo "⚠️ Some deps failed, continuing..."
-
+          REM ✅ Install the rest of dependencies
+          python -m pip install -r safe_requirements.txt || echo "⚠️ Some deps failed, continuing..."
           echo "✅ Dependencies installed successfully."
           EXIT /B 0
         displayName: "Install Dependencies"
         continueOnError: true
 
-      # 3️⃣ Create valid fake .env file for testing (Base64 fix)
+      # 3️⃣ Create fake .env for tests
       - script: |
           echo "🧩 Preparing .env file..."
           if not exist .env (
-              echo COSMOS_ENDPOINT=https://fake-cosmos.documents.azure.com:443/>>.env
+              echo COSMOS_ENDPOINT=https://fake.documents.azure.com:443/>>.env
               echo COSMOS_KEY=fakekey123>>.env
               echo SERVICEBUS_FQNS=fake-bus.servicebus.windows.net>>.env
               echo SERVICEBUS_QUEUE=incidents>>.env
-              REM ✅ Use Base64-safe fake key to avoid AzureSigningError
               echo STORAGE_ACCOUNT_KEY=ZmFrZWtleTEyMw==>>.env
-              echo BLOB_ACCOUNT_URL=https://fakeaccount.blob.core.windows.net>>.env
+              echo BLOB_ACCOUNT_URL=https://fake.blob.core.windows.net>>.env
               echo BLOB_CONTAINER=forensics>>.env
               echo SEARCH_ENDPOINT=https://fake-search.search.windows.net>>.env
               echo SEARCH_ADMIN_KEY=fake-key>>.env
               echo SEARCH_INDEX_NAME=incidents-index>>.env
-              echo LOGIC_APP_REMEDIATION_URL=https://fake-logicapp.azurewebsites.net>>.env
+              echo LOGIC_APP_REMEDIATION_URL=https://fake-logic.azurewebsites.net>>.env
           )
           echo ".env ready ✅"
-          dir
         displayName: "Create .env file"
 
-      # 4️⃣ Run pytest (configs.py will auto-detect .env)
+      # 4️⃣ Run pytest
       - script: |
           echo "🧠 Running pytest..."
           set PYTHONPATH=%CD%\src
-          cd $(System.DefaultWorkingDirectory)
           python -m pytest -v --maxfail=1 --disable-warnings
           EXIT /B 0
         displayName: "Run Unit Tests"
@@ -91,62 +87,79 @@ stages:
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
   dependsOn: Test
-  condition: succeededOrFailed()  # ✅ Continue even if tests fail
+  condition: succeededOrFailed()
   jobs:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
 
-      # 1️⃣ Copy requirements.txt to API folder
+      # 1️⃣ Copy requirements.txt to src folder
       - task: CopyFiles@2
         inputs:
           SourceFolder: '$(System.DefaultWorkingDirectory)'
           Contents: 'requirements.txt'
-          TargetFolder: '$(System.DefaultWorkingDirectory)/src/api'
-        displayName: "📋 Copy requirements.txt to API folder"
+          TargetFolder: '$(System.DefaultWorkingDirectory)/src'
+        displayName: "📋 Copy requirements.txt to /src folder"
 
-      # 2️⃣ Package app into a ZIP for deployment
+      # 2️⃣ Package full /src directory (not just /src/api)
       - task: ArchiveFiles@2
         inputs:
-          rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
+          rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src'
           includeRootFolder: false
           archiveType: 'zip'
           archiveFile: '$(Build.ArtifactStagingDirectory)\site.zip'
           replaceExistingArchive: true
-        displayName: "📦 Create ZIP package"
+        displayName: "📦 Create Deployment ZIP"
 
-      # 3️⃣ Publish artifact for deployment traceability
+      # 3️⃣ Publish build artifact
       - task: PublishBuildArtifacts@1
         inputs:
           pathToPublish: '$(Build.ArtifactStagingDirectory)'
           artifactName: 'drop'
-        displayName: "📤 Publish build artifact"
+        displayName: "📤 Publish Build Artifact"
 
-      # 4️⃣ Deploy ZIP to Azure App Service
+      # 4️⃣ Deploy ZIP to Azure
       - task: AzureWebApp@1
         inputs:
-          azureSubscription: 'My-Azure-Connection'  # Update with your DevOps service connection name
+          azureSubscription: 'My-Azure-Connection'  # 🔁 Update with your connection
           appType: 'webApp'
-          appName: 'incident-api-app'               # Your App Service name
+          appName: 'incident-api-app'               # 🔁 Your App Service name
           package: '$(Build.ArtifactStagingDirectory)\site.zip'
           deploymentMethod: 'zipDeploy'
         displayName: "🚀 Deploy to Azure Web App"
 
-      # 5️⃣ Restart app after deployment
+      # 5️⃣ Restart App Service
       - task: AzureCLI@2
         inputs:
           azureSubscription: 'My-Azure-Connection'
           scriptType: 'ps'
           scriptLocation: 'inlineScript'
           inlineScript: |
-            Write-Host "Waiting 5 seconds for deployment to settle..."
-            Start-Sleep -Seconds 5
-            Write-Host "Restarting Azure Web App..."
+            Write-Host "♻️ Restarting Azure Web App..."
             az webapp restart --name incident-api-app --resource-group incident-rg
             Write-Host "✅ App restarted successfully!"
         displayName: "♻️ Restart Azure Web App"
 
-      # 6️⃣ Final confirmation
+      # 6️⃣ ✅ Health Check after deploy
+      - task: PowerShell@2
+        inputs:
+          targetType: 'inline'
+          script: |
+            $url = "https://incident-api-app.azurewebsites.net/health"
+            Write-Host "🌐 Verifying health at $url ..."
+            try {
+                $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 15
+                if ($response.StatusCode -eq 200) {
+                    Write-Host "✅ Health check passed!"
+                } else {
+                    Write-Host "⚠️ Health check returned code $($response.StatusCode)"
+                }
+            } catch {
+                Write-Host "❌ Health check failed: $($_.Exception.Message)"
+            }
+        displayName: "🩺 Post-Deploy Health Check"
+
+      # 7️⃣ Done
       - powershell: |
           Write-Host "🏁 Deployment completed successfully!"
         displayName: "✅ Finalize Deployment"

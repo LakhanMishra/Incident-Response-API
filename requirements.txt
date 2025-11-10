@@ -53,6 +53,7 @@ networkx==3.5
 numpy==1.26.4
 oauthlib==3.3.1
 openai==1.45.0
+# --- OpenTelemetry (aligned with Azure Monitor 1.8.1) ---
 opentelemetry-api==1.36.0
 opentelemetry-sdk==1.36.0
 opentelemetry-exporter-otlp==1.36.0
@@ -61,20 +62,14 @@ opentelemetry-exporter-otlp-proto-grpc==1.36.0
 opentelemetry-exporter-otlp-proto-http==1.36.0
 opentelemetry-instrumentation==0.59b0
 opentelemetry-instrumentation-asgi==0.59b0
-opentelemetry-instrumentation-dbapi==0.57b0
-opentelemetry-instrumentation-django==0.57b0
 opentelemetry-instrumentation-fastapi==0.59b0
-opentelemetry-instrumentation-flask==0.57b0
-opentelemetry-instrumentation-psycopg2==0.57b0
 opentelemetry-instrumentation-requests==0.59b0
-opentelemetry-instrumentation-urllib==0.57b0
-opentelemetry-instrumentation-urllib3==0.57b0
 opentelemetry-instrumentation-wsgi==0.57b0
-opentelemetry-proto==1.27.0
+opentelemetry-instrumentation-django==0.57b0
+opentelemetry-instrumentation-flask==0.57b0
+opentelemetry-proto==1.36.0
 opentelemetry-resource-detector-azure==0.1.5
-opentelemetry-sdk==1.38.0
-opentelemetry-semantic-conventions==0.59b0
-opentelemetry-util-http==0.59b0
+
 packaging==25.0
 pillow==12.0.0
 pluggy==1.6.0

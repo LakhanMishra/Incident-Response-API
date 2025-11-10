@@ -31,6 +31,7 @@ opentelemetry-instrumentation-fastapi==0.59b0
 opentelemetry-instrumentation-requests==0.59b0
 opentelemetry-util-http==0.59b0
 
+
 # ----------------------------------------
 # Safe pinning for Azure Linux image
 # ----------------------------------------

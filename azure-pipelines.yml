@@ -15,7 +15,7 @@ pool:
     - agent.name -equals LAKHANMISHRA
 
 variables:
-  - group: webapp-publish  # keep your group if used for secrets
+  - group: webapp-publish  # for secrets if needed
   - name: PY_VERSION
     value: '3.12'
 
@@ -52,6 +52,8 @@ stages:
               echo AZURE_STORAGE_CONNECTION_STRING=fake-storage>>.env
               echo SEARCH_ENDPOINT=fake-search>>.env
               echo SEARCH_API_KEY=fake-key>>.env
+              echo BLOB_ACCOUNT_URL=https://fakeaccount.blob.core.windows.net>>.env
+              echo STORAGE_ACCOUNT_KEY=fakekey123>>.env
           )
 
           echo "🧪 Running tests if available..."
@@ -60,6 +62,7 @@ stages:
           set PYTHONPATH=%CD%\src
 
           IF EXIST tests (
+              echo "🧠 Running pytest..."
               python -m pytest -v --maxfail=1 --disable-warnings || echo "⚠️ Tests failed or dependencies missing, continuing..."
           ) ELSE (
               echo "⚠️ No tests folder found. Skipping tests..."
@@ -72,13 +75,13 @@ stages:
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
   dependsOn: Test
-  condition: succeededOrFailed() # Runs even if tests fail, as per original logic
+  condition: succeededOrFailed() # Continue even if tests fail
   jobs:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
 
-      # ✅ Copy the requirements.txt file into the api folder so it gets deployed
+      # ✅ Copy requirements.txt to API folder
       - task: CopyFiles@2
         inputs:
           SourceFolder: '$(System.DefaultWorkingDirectory)'
@@ -96,23 +99,24 @@ stages:
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package"
 
+      # ✅ Publish artifact for review
       - task: PublishBuildArtifacts@1
         inputs:
           pathToPublish: '$(Build.ArtifactStagingDirectory)'
           artifactName: 'drop'
         displayName: "📤 Publish build artifact"
 
-      # 🚀 Deploy via AzureWebApp Task (secure ARM API)
+      # 🚀 Deploy via AzureWebApp Task
       - task: AzureWebApp@1
         inputs:
-          azureSubscription: 'My-Azure-Connection'  # 🔑 Your service connection name
-          appType: 'webApp'                         # ✅ Ensures correct runtime deployment
-          appName: 'incident-api-app'               # 🌐 Your Azure App Service name
+          azureSubscription: 'My-Azure-Connection'  # 🔑 Your service connection
+          appType: 'webApp'
+          appName: 'incident-api-app'               # 🌐 Your Azure App Service
           package: '$(Build.ArtifactStagingDirectory)\site.zip'
           deploymentMethod: 'zipDeploy'
         displayName: "🚀 Deploy to Azure App Service (Secure Method)"
 
-      # 🔁 Restart App securely using Azure CLI task (PowerShell mode)
+      # 🔁 Restart App securely using Azure CLI
       - task: AzureCLI@2
         inputs:
           azureSubscription: 'My-Azure-Connection'

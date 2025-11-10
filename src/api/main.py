@@ -1,10 +1,11 @@
 from fastapi import FastAPI, HTTPException
-from .models import IncidentIn, Incident, SearchRequest, RemediationRequest
-from .services import cosmos_client, servicebus_client, storage_client, search_client, logicapps_client
-from .services.telemetry import setup_tracing
-from .configs import settings
+from api.models import IncidentIn, Incident, SearchRequest, RemediationRequest
+from api.services import cosmos_client, servicebus_client, storage_client, search_client, logicapps_client
+from api.services.telemetry import setup_tracing
+from api.configs import settings
 from datetime import datetime
 import uuid
+
 
 # ---------------------------------------------------------------------------
 # 🚀 FASTAPI INITIALIZATION WITH METADATA

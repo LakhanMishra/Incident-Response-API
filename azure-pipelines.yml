@@ -1,6 +1,7 @@
 # ============================================
 # FastAPI CI/CD Pipeline (Conflict-Free Azure Deploy)
 # Works on Self-Hosted Windows Agent (LAKHANMISHRA)
+# ✅ Uses pre-installed Python on self-hosted agent
 # ✅ Fixes Pydantic/Rust Metadata Errors
 # ✅ Fixes OpenTelemetry Import Conflicts
 # ✅ Clean pip environment before install
@@ -20,7 +21,7 @@ pool:
 variables:
   - group: webapp-publish
   - name: PY_VERSION
-    value: '3.12'   # ✅ stable version (no Rust needed)
+    value: 'system'   # using the system Python (preinstalled on agent)
 
 stages:
 
@@ -32,24 +33,21 @@ stages:
     displayName: "Run Python Unit Tests"
     continueOnError: true
     steps:
-      # ✅ Explicitly set Python version
-      - task: UsePythonVersion@0
-        inputs:
-          versionSpec: '$(PY_VERSION)'
-        displayName: "Setup Python $(PY_VERSION)"
-
       - script: |
           echo "🐍 Checking system Python version..."
           python --version
+          where python
         displayName: "Check Python version"
 
-      # ✅ Clean install and test
       - task: PowerShell@2
         displayName: "Install dependencies and run tests (Clean Build)"
         inputs:
           targetType: 'inline'
           script: |
-            Write-Host "🧹 Cleaning cached and old packages..."
+            Write-Host "⚙️ Using pre-installed Python runtime on self-hosted agent..."
+            python --version
+
+            Write-Host "🧹 Cleaning cached and old OpenTelemetry packages..."
             try {
               python -m pip uninstall -y opentelemetry-api opentelemetry-sdk opentelemetry-instrumentation opentelemetry-instrumentation-asgi opentelemetry-instrumentation-fastapi opentelemetry-instrumentation-requests opentelemetry-exporter-otlp opentelemetry-semantic-conventions azure-monitor-opentelemetry-exporter || Out-Null
               python -m pip cache purge | Out-Null

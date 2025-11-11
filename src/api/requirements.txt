@@ -30,7 +30,7 @@ opentelemetry-exporter-otlp==1.27.0
 # Machine Learning / Embeddings
 # ----------------------------
 sentence-transformers==2.7.0
-torch==2.3.0
+torch==2.4.1
 transformers==4.44.0
 scikit-learn==1.5.2
 numpy==1.26.4

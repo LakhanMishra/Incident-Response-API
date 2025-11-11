@@ -1,35 +1,41 @@
 # ----------------------------------------
 # Core API and Framework
 # ----------------------------------------
-fastapi
-uvicorn
-gunicorn
-requests
-pytest
-anyio
-mock
-pydantic
-pydantic-core
+fastapi==0.111.0
+uvicorn==0.38.0
+gunicorn==23.0.0
+requests==2.32.3
+pytest==8.3.3
+anyio==4.11.0
+mock==5.2.0
+pydantic==2.9.2
+pydantic-core==2.23.4
 
-# ----------------------------
+# ----------------------------------------
 # Azure SDKs
-# ----------------------------
-azure-identity
-azure-servicebus
-azure-cosmos
-azure-storage-blob
-azure-search-documents
-azure-functions
-
-# ----------------------------
-# Observability / Tracing
-# ----------------------------
-opentelemetry-sdk
-opentelemetry-instrumentation-fastapi
-opentelemetry-exporter-otlp
+# ----------------------------------------
+azure-identity==1.25.1
+azure-servicebus==7.14.3
+azure-cosmos==4.14.1
+azure-storage-blob==12.27.1
+azure-search-documents==11.6.0
+azure-functions==1.20.0
 
 # ----------------------------------------
-# Safe pinning for Azure Linux image
+# Observability / Tracing (Fully Compatible Stack)
 # ----------------------------------------
-typing-extensions
-packaging
+azure-monitor-opentelemetry-exporter==1.0.0b44
+opentelemetry-api==1.35.0
+opentelemetry-sdk==1.35.0
+opentelemetry-semantic-conventions==0.56b0
+opentelemetry-instrumentation==0.56b0
+opentelemetry-instrumentation-asgi==0.56b0
+opentelemetry-instrumentation-fastapi==0.56b0
+opentelemetry-instrumentation-requests==0.56b0
+opentelemetry-exporter-otlp==1.35.0
+
+# ----------------------------------------
+# Utility and Compatibility
+# ----------------------------------------
+typing-extensions==4.12.2
+packaging==25.0

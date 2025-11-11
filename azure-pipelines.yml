@@ -1,7 +1,8 @@
 # ============================================
 # FastAPI CI/CD Pipeline (Conflict-Free Azure Deploy)
 # Works on Self-Hosted Windows Agent (LAKHANMISHRA)
-# ✅ Fixes OpenTelemetry Dependency Conflicts
+# ✅ Fixes Pydantic/Rust Metadata Errors
+# ✅ Fixes OpenTelemetry Import Conflicts
 # ✅ Clean pip environment before install
 # ✅ Deploys securely to Azure Web App
 # ============================================
@@ -17,9 +18,9 @@ pool:
     - agent.name -equals LAKHANMISHRA
 
 variables:
-  - group: webapp-publish  # keep your group if used for secrets
+  - group: webapp-publish
   - name: PY_VERSION
-    value: '3.12'
+    value: '3.12'   # ✅ stable version (no Rust needed)
 
 stages:
 
@@ -31,19 +32,26 @@ stages:
     displayName: "Run Python Unit Tests"
     continueOnError: true
     steps:
+      # ✅ Explicitly set Python version
+      - task: UsePythonVersion@0
+        inputs:
+          versionSpec: '$(PY_VERSION)'
+        displayName: "Setup Python $(PY_VERSION)"
+
       - script: |
           echo "🐍 Checking system Python version..."
           python --version
-        displayName: "Check system Python version"
+        displayName: "Check Python version"
 
-      # ✅ Clean and Safe Dependency Install + Unit Test Execution
+      # ✅ Clean install and test
       - task: PowerShell@2
         displayName: "Install dependencies and run tests (Clean Build)"
         inputs:
           targetType: 'inline'
           script: |
-            Write-Host "⚙️ Cleaning pip cache to avoid old dependency conflicts..."
+            Write-Host "🧹 Cleaning cached and old packages..."
             try {
+              python -m pip uninstall -y opentelemetry-api opentelemetry-sdk opentelemetry-instrumentation opentelemetry-instrumentation-asgi opentelemetry-instrumentation-fastapi opentelemetry-instrumentation-requests opentelemetry-exporter-otlp opentelemetry-semantic-conventions azure-monitor-opentelemetry-exporter || Out-Null
               python -m pip cache purge | Out-Null
             } catch {
               Write-Host "No cache found or already clean."
@@ -52,10 +60,10 @@ stages:
             Write-Host "⚙️ Upgrading pip, setuptools, and wheel..."
             python -m pip install --upgrade pip setuptools wheel
 
-            Write-Host "📦 Installing dependencies cleanly..."
+            Write-Host "📦 Installing dependencies..."
             python -m pip install --no-cache-dir -r requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
 
-            Write-Host "✅ Dependencies installed successfully (clean environment)."
+            Write-Host "✅ Dependencies installed successfully."
 
             Write-Host "🧩 Checking for .env file..."
             if (-not (Test-Path -Path ".env")) {
@@ -85,12 +93,11 @@ stages:
 - stage: Deploy
   displayName: "Deploy to Azure Web App"
   dependsOn: Test
-  condition: succeededOrFailed()  # Run even if tests fail
+  condition: succeededOrFailed()
   jobs:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
-      # ✅ Copy the correct requirements.txt into the API folder
       - task: CopyFiles@2
         inputs:
           SourceFolder: '$(System.DefaultWorkingDirectory)'
@@ -98,7 +105,6 @@ stages:
           TargetFolder: '$(System.DefaultWorkingDirectory)/src/api'
         displayName: "Copy requirements.txt to /api folder"
 
-      # ✅ Package the app into a ZIP (without root folder)
       - task: ArchiveFiles@2
         inputs:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
@@ -108,24 +114,21 @@ stages:
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package for deployment"
 
-      # ✅ Publish build artifact
       - task: PublishBuildArtifacts@1
         inputs:
           pathToPublish: '$(Build.ArtifactStagingDirectory)'
           artifactName: 'drop'
         displayName: "📤 Publish build artifact"
 
-      # ✅ Deploy via AzureWebApp Task
       - task: AzureWebApp@1
         inputs:
-          azureSubscription: 'My-Azure-Connection'  # 🔑 Update this to your service connection name
+          azureSubscription: 'My-Azure-Connection'   # 🔑 Update with your service connection
           appType: 'webApp'
-          appName: 'incident-api-app'               # 🌐 Azure Web App name
+          appName: 'incident-api-app'                # 🌐 Azure Web App name
           package: '$(Build.ArtifactStagingDirectory)/site.zip'
           deploymentMethod: 'zipDeploy'
         displayName: "🚀 Deploy to Azure App Service"
 
-      # ✅ Restart the app only if deployment succeeds
       - task: AzureCLI@2
         condition: succeeded()
         inputs:

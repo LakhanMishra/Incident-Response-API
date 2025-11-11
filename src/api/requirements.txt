@@ -1,29 +1,22 @@
-# ----------------------------------------
-# Core API and Framework
-# ----------------------------------------
-fastapi==0.111.0
-uvicorn==0.38.0
-gunicorn==23.0.0
-requests==2.32.3
-pytest==8.3.3
-anyio==4.11.0
-mock==5.2.0
-pydantic==2.9.2
-pydantic-core==2.16.3   # ✅ prebuilt version — no Rust needed
+# Core
+fastapi
+uvicorn
+gunicorn
+requests
+pytest
+anyio
+mock
+pydantic   # ✅ auto-installs compatible pydantic-core
 
-# ----------------------------------------
 # Azure SDKs
-# ----------------------------------------
-azure-identity==1.25.1
-azure-servicebus==7.14.3
-azure-cosmos==4.14.1
-azure-storage-blob==12.27.1
-azure-search-documents==11.6.0
-azure-functions==1.20.0
+azure-identity
+azure-servicebus
+azure-cosmos
+azure-storage-blob
+azure-search-documents
+azure-functions
 
-# ----------------------------------------
-# Observability / Tracing (Stable Stack)
-# ----------------------------------------
+# Observability / Tracing (Pinned for Stability)
 azure-monitor-opentelemetry-exporter==1.0.0b44
 opentelemetry-api==1.35.0
 opentelemetry-sdk==1.35.0
@@ -34,8 +27,6 @@ opentelemetry-instrumentation-fastapi==0.56b0
 opentelemetry-instrumentation-requests==0.56b0
 opentelemetry-exporter-otlp==1.35.0
 
-# ----------------------------------------
-# Utility and Compatibility
-# ----------------------------------------
-typing-extensions==4.12.2
-packaging==25.0
+# Utilities
+typing-extensions
+packaging

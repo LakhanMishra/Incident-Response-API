@@ -31,3 +31,5 @@ opentelemetry-exporter-otlp==1.35.0
 # Utilities
 typing-extensions
 packaging
+
+sentence-transformers

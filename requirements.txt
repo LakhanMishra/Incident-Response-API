@@ -14,19 +14,19 @@ pydantic-core
 # ----------------------------
 # Azure SDKs
 # ----------------------------
-azure-identity==1.17.1
-azure-servicebus==7.14.3
-azure-cosmos==4.7.0
-azure-storage-blob==12.22.0
-azure-search-documents==11.6.0b4
-azure-functions==1.20.0
+azure-identity
+azure-servicebus
+azure-cosmos
+azure-storage-blob
+azure-search-documents
+azure-functions
 
 # ----------------------------
 # Observability / Tracing
 # ----------------------------
-opentelemetry-sdk==1.27.0
-opentelemetry-instrumentation-fastapi==0.48b0
-opentelemetry-exporter-otlp==1.27.0
+opentelemetry-sdk
+opentelemetry-instrumentation-fastapi
+opentelemetry-exporter-otlp
 
 # ----------------------------------------
 # Safe pinning for Azure Linux image

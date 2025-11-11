@@ -2,7 +2,7 @@
 # FastAPI CI/CD Pipeline (Conflict-Free Azure Deploy)
 # Works on Self-Hosted Windows Agent (LAKHANMISHRA)
 # ✅ Uses pre-installed Python
-# ✅ Fixes OpenTelemetry Import Conflicts
+# ✅ Disables Oryx auto-build on Azure
 # ✅ Clean pip environment before install
 # ✅ Deploys securely to Azure Web App
 # ============================================
@@ -93,6 +93,7 @@ stages:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
+      # ✅ Copy requirements.txt
       - task: CopyFiles@2
         inputs:
           SourceFolder: '$(System.DefaultWorkingDirectory)'
@@ -100,6 +101,7 @@ stages:
           TargetFolder: '$(System.DefaultWorkingDirectory)/src/api'
         displayName: "Copy requirements.txt to /api folder"
 
+      # ✅ Zip app for deploy
       - task: ArchiveFiles@2
         inputs:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
@@ -109,21 +111,39 @@ stages:
           replaceExistingArchive: true
         displayName: "📦 Create ZIP package for deployment"
 
+      # ✅ Publish artifact
       - task: PublishBuildArtifacts@1
         inputs:
           pathToPublish: '$(Build.ArtifactStagingDirectory)'
           artifactName: 'drop'
         displayName: "📤 Publish build artifact"
 
+      # ✅ Disable Oryx auto build
+      - task: AzureAppServiceSettings@1
+        inputs:
+          azureSubscription: 'My-Azure-Connection'
+          appName: 'incident-api-app'
+          appSettings: |
+            [
+              {
+                "name": "SCM_DO_BUILD_DURING_DEPLOYMENT",
+                "value": "false",
+                "slotSetting": false
+              }
+            ]
+        displayName: "🔧 Disable Oryx Auto-Build in Azure"
+
+      # ✅ Deploy via ZipDeploy
       - task: AzureWebApp@1
         inputs:
-          azureSubscription: 'My-Azure-Connection'   # 🔑 Update with your service connection
+          azureSubscription: 'My-Azure-Connection'
           appType: 'webApp'
-          appName: 'incident-api-app'                # 🌐 Azure Web App name
+          appName: 'incident-api-app'
           package: '$(Build.ArtifactStagingDirectory)/site.zip'
           deploymentMethod: 'zipDeploy'
         displayName: "🚀 Deploy to Azure App Service"
 
+      # ✅ Restart after deploy
       - task: AzureCLI@2
         condition: succeeded()
         inputs:

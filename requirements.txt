@@ -7,6 +7,7 @@ pytest
 anyio
 mock
 pydantic   # ✅ auto-installs compatible pydantic-core
+python-dotenv
 
 # Azure SDKs
 azure-identity

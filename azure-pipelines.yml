@@ -131,7 +131,7 @@ stages:
                 "slotSetting": false
               }
             ]
-        displayName: "🔧 Disable Oryx Auto-Build in Azure"
+        displayName: "Disable Oryx Auto-Build in Azure"
 
       # ✅ Deploy via ZipDeploy
       - task: AzureWebApp@1

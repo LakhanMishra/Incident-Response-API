@@ -1,0 +1,161 @@
+[
+  {
+    "correlation_id": "auth-021",
+    "service": "auth-service",
+    "severity": "High",
+    "signals": { "cpu": 91, "db_timeouts": 3, "latency_p95": 2300 },
+    "payload": { "msg": "User login authentication failed due to DB latency" }
+  },
+
+  {
+    "correlation_id": "checkout-022",
+    "service": "checkout-service",
+    "severity": "Critical",
+    "signals": { "cpu": 95, "db_timeouts": 5, "latency_p95": 2700 },
+    "payload": { "msg": "Checkout API timeout during high traffic spike" }
+  },
+
+  {
+    "correlation_id": "cart-023",
+    "service": "cart-service",
+    "severity": "Medium",
+    "signals": { "cpu": 78, "db_timeouts": 2, "latency_p95": 1900 },
+    "payload": { "msg": "Cart update delays during concurrent sessions" }
+  },
+
+  {
+    "correlation_id": "inventory-024",
+    "service": "inventory-service",
+    "severity": "High",
+    "signals": { "cpu": 89, "db_timeouts": 4, "latency_p95": 2100 },
+    "payload": { "msg": "Stock level sync failed for multiple SKUs" }
+  },
+
+  {
+    "correlation_id": "payment-025",
+    "service": "payment-service",
+    "severity": "Critical",
+    "signals": { "cpu": 96, "db_timeouts": 6, "latency_p95": 3000 },
+    "payload": { "msg": "Payment service unresponsive due to DB overload" }
+  },
+
+  {
+    "correlation_id": "report-026",
+    "service": "report-service",
+    "severity": "Medium",
+    "signals": { "cpu": 75, "db_timeouts": 1, "latency_p95": 1400 },
+    "payload": { "msg": "Report generation delay due to large data size" }
+  },
+
+  {
+    "correlation_id": "api-027",
+    "service": "api-gateway",
+    "severity": "High",
+    "signals": { "cpu": 88, "db_timeouts": 3, "latency_p95": 2600 },
+    "payload": { "msg": "Gateway routing slowness detected in region eastus" }
+  },
+
+  {
+    "correlation_id": "search-028",
+    "service": "search-engine",
+    "severity": "Medium",
+    "signals": { "cpu": 73, "db_timeouts": 2, "latency_p95": 1600 },
+    "payload": { "msg": "Search index update delay impacting results freshness" }
+  },
+
+  {
+    "correlation_id": "ml-029",
+    "service": "ml-inference",
+    "severity": "High",
+    "signals": { "cpu": 90, "db_timeouts": 2, "latency_p95": 2200 },
+    "payload": { "msg": "Model inference latency increased during deployment" }
+  },
+
+  {
+    "correlation_id": "analytics-030",
+    "service": "analytics-service",
+    "severity": "Critical",
+    "signals": { "cpu": 97, "db_timeouts": 5, "latency_p95": 3100 },
+    "payload": { "msg": "Analytics job halted due to high CPU usage on node cluster" }
+  },
+
+  {
+    "correlation_id": "event-031",
+    "service": "event-processor",
+    "severity": "High",
+    "signals": { "cpu": 83, "db_timeouts": 3, "latency_p95": 2000 },
+    "payload": { "msg": "Event stream consumer lag exceeded threshold" }
+  },
+
+  {
+    "correlation_id": "cdn-032",
+    "service": "cdn-cache",
+    "severity": "Low",
+    "signals": { "cpu": 65, "db_timeouts": 0, "latency_p95": 900 },
+    "payload": { "msg": "Cache warmup slow due to regional delay" }
+  },
+
+  {
+    "correlation_id": "notify-033",
+    "service": "notification-service",
+    "severity": "High",
+    "signals": { "cpu": 85, "db_timeouts": 3, "latency_p95": 2100 },
+    "payload": { "msg": "Notification delivery queue growing due to worker lag" }
+  },
+
+  {
+    "correlation_id": "profile-034",
+    "service": "profile-api",
+    "severity": "Medium",
+    "signals": { "cpu": 77, "db_timeouts": 2, "latency_p95": 1750 },
+    "payload": { "msg": "User profile update API intermittently timing out" }
+  },
+
+  {
+    "correlation_id": "fraud-035",
+    "service": "fraud-detector",
+    "severity": "Critical",
+    "signals": { "cpu": 99, "db_timeouts": 6, "latency_p95": 3300 },
+    "payload": { "msg": "Model anomaly surge detected, causing delayed scoring" }
+  },
+
+  {
+    "correlation_id": "billing-036",
+    "service": "billing-service",
+    "severity": "High",
+    "signals": { "cpu": 88, "db_timeouts": 3, "latency_p95": 2400 },
+    "payload": { "msg": "Billing reconciliation job failed during nightly run" }
+  },
+
+  {
+    "correlation_id": "shipping-037",
+    "service": "shipping-service",
+    "severity": "High",
+    "signals": { "cpu": 84, "db_timeouts": 4, "latency_p95": 2600 },
+    "payload": { "msg": "Shipment tracking updates delayed due to API throttle" }
+  },
+
+  {
+    "correlation_id": "gateway-038",
+    "service": "api-gateway",
+    "severity": "Medium",
+    "signals": { "cpu": 76, "db_timeouts": 1, "latency_p95": 1800 },
+    "payload": { "msg": "Temporary network latency observed on downstream calls" }
+  },
+
+  {
+    "correlation_id": "storage-039",
+    "service": "storage-service",
+    "severity": "High",
+    "signals": { "cpu": 90, "db_timeouts": 3, "latency_p95": 2500 },
+    "payload": { "msg": "Blob storage upload performance degradation detected" }
+  },
+
+  {
+    "correlation_id": "support-040",
+    "service": "support-api",
+    "severity": "Low",
+    "signals": { "cpu": 61, "db_timeouts": 0, "latency_p95": 800 },
+    "payload": { "msg": "Support ticket backlog processing within normal limits" }
+  }
+]

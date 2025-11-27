@@ -1,0 +1,26 @@
+[
+  {
+    "query": "database timeout issue",
+    "top_k": 5
+  },
+  {
+    "query": "high CPU latency in microservice",
+    "top_k": 5
+  },
+  {
+    "query": "memory leak suspected",
+    "top_k": 5
+  },
+  {
+    "query": "thread pool exhaustion detected",
+    "top_k": 5
+  },
+  {
+    "query": "cache miss rate too high",
+    "top_k": 5
+  },
+  {
+    "query": "network connection reset error",
+    "top_k": 5
+  }
+]

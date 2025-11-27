@@ -6,7 +6,7 @@ requests
 pytest
 anyio
 mock
-pydantic   # ✅ auto-installs compatible pydantic-core
+pydantic   
 python-dotenv
 
 # Azure SDKs
@@ -32,4 +32,5 @@ opentelemetry-exporter-otlp==1.35.0
 typing-extensions
 packaging
 
+# Embeddings and ML
 sentence-transformers

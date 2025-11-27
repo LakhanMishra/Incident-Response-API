@@ -1,0 +1,122 @@
+[
+  {
+    "incident_id": "INC2001",
+    "action": "restart_service",
+    "approve": true,
+    "message": "High CPU usage detected on the application server — restarting service."
+  },
+  {
+    "incident_id": "INC2002",
+    "action": "scale_out",
+    "approve": true,
+    "message": "Increased load detected — scaling out web instances to handle traffic."
+  },
+  {
+    "incident_id": "INC2003",
+    "action": "restart_vm",
+    "approve": true,
+    "message": "Virtual machine became unresponsive — initiating restart sequence."
+  },
+  {
+    "incident_id": "INC2004",
+    "action": "clear_cache",
+    "approve": true,
+    "message": "Cache memory exceeded threshold — clearing cache for performance recovery."
+  },
+  {
+    "incident_id": "INC2005",
+    "action": "restart_function_app",
+    "approve": true,
+    "message": "Azure Function App timeout detected — restarting function host."
+  },
+  {
+    "incident_id": "INC2006",
+    "action": "backup_db",
+    "approve": true,
+    "message": "Scheduled database backup triggered before maintenance window."
+  },
+  {
+    "incident_id": "INC2007",
+    "action": "db_maintenance",
+    "approve": false,
+    "message": "Database health degradation noticed — maintenance pending approval."
+  },
+  {
+    "incident_id": "INC2008",
+    "action": "scale_in",
+    "approve": true,
+    "message": "Traffic dropped significantly — scaling in resources to optimize cost."
+  },
+  {
+    "incident_id": "INC2009",
+    "action": "rotate_keys",
+    "approve": false,
+    "message": "Security key rotation scheduled — waiting for manual approval."
+  },
+  {
+    "incident_id": "INC2010",
+    "action": "restart_container",
+    "approve": true,
+    "message": "Container health check failed — restarting container instance."
+  },
+  {
+    "incident_id": "INC2011",
+    "action": "update_firewall_rules",
+    "approve": true,
+    "message": "Suspicious traffic pattern detected — updating firewall rules automatically."
+  },
+  {
+    "incident_id": "INC2012",
+    "action": "purge_logs",
+    "approve": true,
+    "message": "Log storage nearing capacity — purging old logs older than 30 days."
+  },
+  {
+    "incident_id": "INC2013",
+    "action": "rebuild_index",
+    "approve": true,
+    "message": "Search index corrupted — rebuilding indexes for consistency."
+  },
+  {
+    "incident_id": "INC2014",
+    "action": "restart_app_gateway",
+    "approve": true,
+    "message": "Application Gateway latency spikes detected — restarting gateway."
+  },
+  {
+    "incident_id": "INC2015",
+    "action": "update_config",
+    "approve": true,
+    "message": "Configuration drift detected — reapplying baseline configuration."
+  },
+  {
+    "incident_id": "INC2016",
+    "action": "restart_queue_processor",
+    "approve": true,
+    "message": "Queue processor stalled — restarting for normal message flow."
+  },
+  {
+    "incident_id": "INC2017",
+    "action": "enable_alerts",
+    "approve": true,
+    "message": "Monitoring alerts were disabled accidentally — re-enabling alerts."
+  },
+  {
+    "incident_id": "INC2018",
+    "action": "restart_service",
+    "approve": false,
+    "message": "Service degradation found — manual confirmation required to restart."
+  },
+  {
+    "incident_id": "INC2019",
+    "action": "clean_temp_files",
+    "approve": true,
+    "message": "Temporary files consuming disk space — cleaning up to free resources."
+  },
+  {
+    "incident_id": "INC2020",
+    "action": "restart_load_balancer",
+    "approve": true,
+    "message": "Load balancer node not responding — initiating restart."
+  }
+]

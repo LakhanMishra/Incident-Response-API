@@ -1,10 +1,9 @@
 from azure.cosmos import CosmosClient, PartitionKey
 from typing import Dict, Any
-# ✅ FIXED IMPORTS (removed dots)
 from services import search_client as search
 from configs import settings
 import uuid, datetime as dt
-from services.embeddings import embed_text  # ✅ FIXED IMPORT
+from services.embeddings import embed_text
 
 
 _client = None
@@ -32,14 +31,14 @@ def save_incident(doc: Dict[str, Any]) -> Dict[str, Any]:
     doc.setdefault("created_at", ts)
     doc["updated_at"] = ts
 
-    # ✅ Add vector embedding for semantic search
+    #Add vector embedding for semantic search
     text_for_vector = f"{doc.get('service','')} {doc.get('severity','')} {doc.get('root_cause_hint','')} {doc.get('payload','')}"
     doc["vector"] = embed_text(text_for_vector)
 
-    # ✅ Save to Cosmos DB
+    #Save to Cosmos DB
     saved = _container.upsert_item(doc)
 
-    # ✅ Push vector document to Azure Cognitive Search
+    #Push vector document to Azure Cognitive Search
     try:
         search.upsert_incident_vector(saved)
     except Exception as e:

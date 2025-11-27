@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 from unittest.mock import patch
 from datetime import datetime
-from src.api.main import app  # ✅ matches your folder structure
+from src.api.main import app 
 
 client = TestClient(app)
 

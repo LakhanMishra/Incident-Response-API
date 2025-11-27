@@ -1,48 +1,95 @@
-// =======================
-// 🚨 INCIDENT & REMEDIATION METRICS
-// =======================
+// Show All API Requests by Timestamp
 
-// Mean Time To Resolve (MTTR)
-let incidents = customEvents
-| where name == "incident.created"
-| project createdTime = timestamp,
-          incidentId = tostring(customDimensions.id),
-          service = tostring(customDimensions.service),
-          severity = tostring(customDimensions.severity);
-
-let remediations = customEvents
-| where name == "remediation.completed"
-| project resolvedTime = timestamp,
-          incidentId = tostring(customDimensions.incidentId);
-
-incidents
-| join kind=inner (remediations) on incidentId
-| extend mttr_min = datetime_diff('minute', resolvedTime, createdTime)
-| summarize avg_mttr_min = avg(mttr_min), max_mttr_min = max(mttr_min), min_mttr_min = min(mttr_min) by service, severity
-| order by avg_mttr_min desc;
+// Visual: Time Chart (Request Volume Over Time)
+// Insight: How many requests your API receives per 5 minutes.
+requests
+| where timestamp > ago(1h)
+| where cloud_RoleName == "incident-api"
+| summarize Count = count() by bin(timestamp, 5m), name
+| render timechart
 
 
-// =======================
-// ⏱ SLA BREACH ANALYSIS
-// =======================
-let SLA_Threshold_Min = 60;
-incidents
-| join kind=inner (remediations) on incidentId
-| extend mttr_min = datetime_diff('minute', resolvedTime, createdTime)
-| extend SLA_Breached = iff(mttr_min > SLA_Threshold_Min, "Yes", "No")
-| summarize breaches = countif(SLA_Breached == "Yes"), total = count() by service
-| extend breach_percent = round((todouble(breaches) / todouble(total)) * 100, 2)
-| order by breach_percent desc;
+// Show Response Time per Endpoint
+// Visual: Line Chart
+// Insight: Detect which endpoints are slower
+requests
+| where cloud_RoleName == "incident-api"
+| where timestamp > ago(1h)
+| summarize avg_duration_ms = avg(duration), count = count() by name, bin(timestamp, 5m)
+| render timechart
 
 
-// =======================
-// ⚙️ FUNCTION APP / LOGIC APP PIPELINE HEALTH
-// =======================
-customMetrics
-| where name startswith "pipeline.health."
-| extend component = tostring(customDimensions.component),
-         status = tostring(customDimensions.status),
-         healthValue = toint(value)
-| summarize arg_max(timestamp, *) by component
-| project component, status, healthValue, timestamp
-| order by timestamp desc;
+// Show Success vs Failed Requests
+// Visual: Pie Chart
+// Insight: Detect success-to-failure ratio
+requests
+| where cloud_RoleName == "incident-api"
+| summarize SuccessCount = countif(success == true), FailedCount = countif(success == false)
+| project SuccessCount, FailedCount
+| render piechart
+
+
+// Show Top 10 Frequent Endpoints
+// Visual: Bar Chart
+// Insight: Which APIs are hit the most
+requests
+| where timestamp > ago(24h)
+| where cloud_RoleName == "incident-api"
+| summarize count_ = count() by name
+| top 10 by count_
+| render barchart
+
+
+// Error Traces from FastAPI (Root Causes)
+// Visual: Table
+// Insight: Recent exceptions from your incident API
+traces
+| where timestamp > ago(1h)
+| where cloud_RoleName == "incident-api"
+| where severityLevel >= 3
+| project timestamp, message, operation_Name, cloud_RoleName
+| order by timestamp desc
+
+
+// Request Latency vs Success Over Time
+// Visual: Dual-Axis Time Chart
+// Insight: Performance trend and error correlation
+requests
+| where timestamp > ago(1h)
+| where cloud_RoleName == "incident-api"
+| summarize avg_duration = avg(duration), success_rate = 100.0 * countif(success == true) / count() by bin(timestamp, 5m)
+| render timechart
+
+
+// Dependency Calls (Cosmos DB, Service Bus, Logic App)
+// Visual: Time Chart
+// Insight: External dependency performance
+dependencies
+| where timestamp > ago(1h)
+| where cloud_RoleName == "incident-api"
+| summarize avg_duration = avg(duration), total_calls = count() by target, bin(timestamp, 5m)
+| render timechart
+
+
+// Exception Trend by Type
+// Visual: Time Chart
+// Insight: Recurring exception patterns
+exceptions
+| where timestamp > ago(24h)
+| where cloud_RoleName == "incident-api"
+| summarize count() by type, bin(timestamp, 30m)
+| render timechart
+
+
+// Combined Overview (Dashboard Query)
+// Visual: Multi-Metric Line Chart
+// Insight: Overview of request volume, failures, and latency
+requests
+| where timestamp > ago(1h)
+| where cloud_RoleName == "incident-api"
+| summarize 
+    avg_duration_ms = avg(duration),
+    total_requests = count(),
+    failed_requests = countif(success == false)
+    by bin(timestamp, 5m)
+| render timechart

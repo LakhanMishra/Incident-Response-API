@@ -1,5 +1,4 @@
 import requests
-# ✅ FIXED IMPORT (removed dots)
 from configs import settings
 
 def trigger_remediation(incident_id: str, action: str, approve: bool = True, message: str = ""):

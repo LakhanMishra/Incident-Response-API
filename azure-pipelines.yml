@@ -1,10 +1,10 @@
 # ============================================
 # FastAPI CI/CD Pipeline (Conflict-Free Azure Deploy)
 # Works on Self-Hosted Windows Agent (LAKHANMISHRA)
-# ✅ Uses pre-installed Python
-# ✅ Disables Oryx auto-build on Azure
-# ✅ Clean pip environment before install
-# ✅ Deploys securely to Azure Web App
+# Uses pre-installed Python
+# Disables Oryx auto-build on Azure
+# Clean pip environment before install
+# Deploys securely to Azure Web App
 # ============================================
 
 trigger:
@@ -31,7 +31,7 @@ stages:
     continueOnError: true
     steps:
       - script: |
-          echo "🐍 Checking system Python version..."
+          echo "Checking system Python version..."
           python --version
           where python
         displayName: "Check Python version"
@@ -41,10 +41,10 @@ stages:
         inputs:
           targetType: 'inline'
           script: |
-            Write-Host "⚙️ Using pre-installed Python runtime..."
+            Write-Host "Using pre-installed Python runtime..."
             python --version
 
-            Write-Host "🧹 Cleaning cached and old OpenTelemetry packages..."
+            Write-Host "Cleaning cached and old OpenTelemetry packages..."
             try {
               python -m pip uninstall -y opentelemetry-api opentelemetry-sdk opentelemetry-instrumentation opentelemetry-instrumentation-asgi opentelemetry-instrumentation-fastapi opentelemetry-instrumentation-requests opentelemetry-exporter-otlp opentelemetry-semantic-conventions azure-monitor-opentelemetry-exporter | Out-Null
               python -m pip cache purge | Out-Null
@@ -52,15 +52,15 @@ stages:
               Write-Host "No cache found or already clean."
             }
 
-            Write-Host "⚙️ Upgrading pip, setuptools, and wheel..."
+            Write-Host "Upgrading pip, setuptools, and wheel..."
             python -m pip install --upgrade pip setuptools wheel
 
-            Write-Host "📦 Installing dependencies..."
+            Write-Host "Installing dependencies..."
             python -m pip install --no-cache-dir -r requirements.txt --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org
 
-            Write-Host "✅ Dependencies installed successfully."
+            Write-Host "Dependencies installed successfully."
 
-            Write-Host "🧩 Checking for .env file..."
+            Write-Host "Checking for .env file..."
             if (-not (Test-Path -Path ".env")) {
                 Write-Host "Creating placeholder .env file..."
                 Add-Content -Path ".env" -Value "COSMOS_ENDPOINT=fake-endpoint"
@@ -70,19 +70,19 @@ stages:
                 Add-Content -Path ".env" -Value "SEARCH_API_KEY=fake-key"
             }
 
-            Write-Host "🧪 Running unit tests..."
+            Write-Host "Running unit tests..."
             if (Test-Path -Path "tests") {
                 $env:PYTHONPATH = "$(System.DefaultWorkingDirectory)\src\api"
                 Write-Host "PYTHONPATH set to: $env:PYTHONPATH"
                 python -m pytest --maxfail=1 --disable-warnings -q
                 if ($LASTEXITCODE -ne 0) {
-                    Write-Warning "⚠️ Some tests failed, continuing with pipeline..."
+                    Write-Warning "Some tests failed, continuing with pipeline..."
                 }
             } else {
-                Write-Warning "⚠️ No 'tests' folder found, skipping tests."
+                Write-Warning "No 'tests' folder found, skipping tests."
             }
 
-            Write-Host "✅ Test stage completed successfully."
+            Write-Host "Test stage completed successfully."
 
 # ------------------ DEPLOY STAGE ------------------
 - stage: Deploy
@@ -93,7 +93,7 @@ stages:
   - job: DeployJob
     displayName: "Deploy Application"
     steps:
-      # ✅ Copy requirements.txt
+      # Copy requirements.txt
       - task: CopyFiles@2
         inputs:
           SourceFolder: '$(System.DefaultWorkingDirectory)'
@@ -101,7 +101,7 @@ stages:
           TargetFolder: '$(System.DefaultWorkingDirectory)/src/api'
         displayName: "Copy requirements.txt to /api folder"
 
-      # ✅ Zip app for deploy
+      # Zip app for deploy
       - task: ArchiveFiles@2
         inputs:
           rootFolderOrFile: '$(System.DefaultWorkingDirectory)/src/api'
@@ -109,16 +109,16 @@ stages:
           archiveType: 'zip'
           archiveFile: '$(Build.ArtifactStagingDirectory)/site.zip'
           replaceExistingArchive: true
-        displayName: "📦 Create ZIP package for deployment"
+        displayName: "Create ZIP package for deployment"
 
-      # ✅ Publish artifact
+      # Publish artifact
       - task: PublishBuildArtifacts@1
         inputs:
           pathToPublish: '$(Build.ArtifactStagingDirectory)'
           artifactName: 'drop'
-        displayName: "📤 Publish build artifact"
+        displayName: "Publish build artifact"
 
-      # ✅ Disable Oryx auto build
+      # Disable Oryx auto build
       - task: AzureAppServiceSettings@1
         inputs:
           azureSubscription: 'My-Azure-Connection'
@@ -133,7 +133,7 @@ stages:
             ]
         displayName: "Disable Oryx Auto-Build in Azure"
 
-      # ✅ Deploy via ZipDeploy
+      # Deploy via ZipDeploy
       - task: AzureWebApp@1
         inputs:
           azureSubscription: 'My-Azure-Connection'
@@ -141,9 +141,9 @@ stages:
           appName: 'incident-api-app'
           package: '$(Build.ArtifactStagingDirectory)/site.zip'
           deploymentMethod: 'zipDeploy'
-        displayName: "🚀 Deploy to Azure App Service"
+        displayName: "Deploy to Azure App Service"
 
-      # ✅ Restart after deploy
+      # Restart after deploy
       - task: AzureCLI@2
         condition: succeeded()
         inputs:
@@ -155,9 +155,9 @@ stages:
             Start-Sleep -Seconds 5
             Write-Host "Restarting Azure Web App..."
             az webapp restart --name incident-api-app --resource-group incident-rg
-            Write-Host "✅ App restarted successfully!"
-        displayName: "♻️ Restart Azure Web App"
+            Write-Host "App restarted successfully!"
+        displayName: "Restart Azure Web App"
 
       - powershell: |
-          Write-Host "🏁 Deployment completed successfully!"
-        displayName: "✅ Finalize Deployment"
+          Write-Host "Deployment completed successfully!"
+        displayName: "Finalize Deployment"
